@@ -54,7 +54,7 @@
     { id: 'p28', sku: 'YH-1028', name: '大棒棒糖', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 7.5, costPiece: 7.5, pcsPerCase: 1, stock: 5, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p29', sku: 'YH-1029', name: '穿云箭', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 3, costPiece: 3, pcsPerCase: 1, stock: 10, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p30', sku: 'YH-1030', name: '小黄金书', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 10, costPiece: 10, pcsPerCase: 1, stock: 10, safetyStock: 0, supplierId: '', note: '' },
-    { id: 'p31', sku: 'YH-1031', name: '24双响', category: '双响', level: 'C级', spec: '', unit: '个', price: 0, cost: 150, costPiece: 0.75, pcsPerCase: 140, stock: 281, safetyStock: 0, supplierId: '', note: '' },
+    { id: 'p31', sku: 'YH-1031', name: '24双响', category: '双响', level: 'C级', spec: '', unit: '个', price: 0, cost: 0.65, costPiece: 0.65, pcsPerCase: 200, stock: 540, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p32', sku: 'YH-1032', name: '0.8的100发花', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 165, costPiece: 41.25, pcsPerCase: 4, stock: 20, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p33', sku: 'YH-1033', name: '0.8的100发雷', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 120, costPiece: 30, pcsPerCase: 4, stock: 8, safetyStock: 0, supplierId: '', note: '' }
   ];
@@ -96,8 +96,7 @@
     [ '2026-12-04', 'p28', 5, 7.5, '' ],
     [ '2026-12-04', 'p29', 10, 3, '' ],
     [ '2026-12-04', 'p30', 10, 10, '' ],
-    [ '2026-12-04', 'p31', 280, 0.75, '' ],
-    [ '2026-12-04', 'p31', 1, 0.75, '' ],
+    [ '2026-12-04', 'p31', 540, 0.65, '24双响合并：540根共350元', '个', 540, 350 ],
     [ '2026-12-04', 'p32', 20, 41.25, '' ],
     [ '2026-12-04', 'p33', 8, 30, '' ],
     [ '2026-12-04', 'p3', 1, 28, '' ]
@@ -140,6 +139,8 @@
     db.products.forEach(function (p) { pmap[p.id] = p; });
     SEED_INBOUND.forEach(function (r) {
       var p = pmap[r[1]];
+      var recUnit = r[5] || '';
+      var qtyTotal = r[6] || r[2];
       var rec = {
         id: uid('in'),
         no: 'RK-' + pad(db.seq.inbound++, 4),
@@ -148,8 +149,10 @@
         productName: p.name,
         sku: p.sku,
         qty: r[2],
+        unit: recUnit,
+        qtyTotal: qtyTotal,
         unitPrice: r[3],
-        amount: round2(r[2] * r[3]),
+        amount: r[7] !== undefined ? round2(r[7]) : round2(r[2] * r[3]),
         operator: '管理员',
         note: r[4] || '',
         createdAt: Date.now()
