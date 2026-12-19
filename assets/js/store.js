@@ -447,9 +447,25 @@
       it.p.lastOutboundAt = date;
       it.p.updatedAt = Date.now();
     });
+
+    /* 保留整张卖出明细单 */
+    if (!Array.isArray(d.settlements)) d.settlements = [];
+    d.settlements.push({
+      id: uid('stl'),
+      no: settleNo,
+      date: date,
+      items: lines.map(function (it) {
+        return { productId: it.p.id, productName: it.p.name, sku: it.p.sku, qty: it.qty, unitPrice: it.price, amount: it.amount, isGift: it.gift };
+      }),
+      total: round2(total),
+      note: String(data.note || '').trim(),
+      createdAt: Date.now()
+    });
     persist();
     return { settleNo: settleNo, total: round2(total), count: lines.length };
   }
+
+  function listSettlements() { return (ensure().settlements || []).slice(); }
 
   function undoSale(recordId) {
     var d = ensure();
@@ -460,6 +476,19 @@
     var p = getProduct(rec.productId);
     if (p) { p.stock = num(p.stock) + rec.qty; p.updatedAt = Date.now(); }
     d.outbound.splice(idx, 1);
+    /* 同步更新保留的明细单 */
+    if (rec.settleNo && Array.isArray(d.settlements)) {
+      var si = -1;
+      for (var j = 0; j < d.settlements.length; j++) if (d.settlements[j].no === rec.settleNo) { si = j; break; }
+      if (si >= 0) {
+        var st = d.settlements[si];
+        st.items = st.items.filter(function (it) {
+          return !(it.productId === rec.productId && Math.abs(num(it.qty) - num(rec.qty)) < 1e-9);
+        });
+        st.total = round2(st.items.reduce(function (s, it) { return s + num(it.amount); }, 0));
+        if (!st.items.length) d.settlements.splice(si, 1);
+      }
+    }
     persist();
   }
 
@@ -534,6 +563,7 @@
     addSale: addSale,
     addSales: addSales,
     undoSale: undoSale,
+    listSettlements: listSettlements,
     // 其他开支
     listExpenses: listExpenses,
     addExpense: addExpense,
