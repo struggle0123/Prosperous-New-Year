@@ -1,5 +1,5 @@
 /* ============================================================
-   采办台账 · 公共脚本 common.js
+   恭喜发财 · 烟花进销存管理平台 · 公共脚本 common.js
    顶栏/页脚注入、toast、格式化、小工具
    ============================================================ */
 (function () {
@@ -10,6 +10,7 @@
     { key: 'products', href: 'products.html', label: '产品预览' },
     { key: 'inbound', href: 'inbound.html', label: '进货入库' },
     { key: 'outbound', href: 'outbound.html', label: '产品出库' },
+    { key: 'checkout', href: 'checkout.html', label: '出库结算' },
     { key: 'inventory', href: 'inventory.html', label: '库存管理' },
     { key: 'suppliers', href: 'suppliers.html', label: '供应商' },
     { key: 'stats', href: 'stats.html', label: '统计报表' }
@@ -53,12 +54,12 @@
     }).join('');
     el.innerHTML =
       '<div class="topbar-in">' +
-        '<a class="brand" href="index.html" aria-label="采办台账 首页">' +
-          '<span class="brand-seal">采</span>' +
-          '<span><span class="brand-name">采办台账</span><span class="brand-en">PROCUREMENT LEDGER</span></span>' +
+        '<a class="brand" href="index.html" aria-label="恭喜发财 首页">' +
+          '<span class="brand-seal">财</span>' +
+          '<span><span class="brand-name">恭喜发财</span><span class="brand-en">FIREWORKS INVENTORY</span></span>' +
         '</a>' +
         '<nav class="nav" aria-label="主导航">' + links + '</nav>' +
-        '<span class="topbar-side">数据存于本机浏览器</span>' +
+        '<span class="topbar-side">烟花进销存管理平台</span>' +
       '</div>';
   }
 
@@ -67,7 +68,7 @@
     if (!el) return;
     el.innerHTML =
       '<div class="footer-in">' +
-        '<span>采办台账 · 进货入库 / 产品出库 / 库存管理 / 供应商管理 / 统计报表</span>' +
+        '<span>恭喜发财 · 烟花进销存管理平台 — 进货入库 / 产品出库 / 出库结算 / 库存管理 / 供应商 / 统计报表</span>' +
         '<span class="mono">DATA · localStorage</span>' +
       '</div>';
   }

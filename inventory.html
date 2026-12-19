@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>库存管理 · 采办台账</title>
+<title>库存管理 · 恭喜发财</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div>
       <div class="eyebrow">Module 04 · 库存管理</div>
       <h1>库存管理</h1>
-      <p class="page-desc">库存总台账：查看每个产品的实时库存、安全库存与库存金额；支持预警筛选、快捷入库/出库和盘点调整。</p>
+      <p class="page-desc">烟花库存总台账：查看每个产品的实时库存、安全库存与库存成本；支持预警筛选、快捷入库/出库和盘点调整。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
@@ -44,7 +44,7 @@
         <tr>
           <th>编号</th><th>产品</th><th>类别</th><th>规格</th>
           <th class="num">库存</th><th class="num">安全库存</th><th>状态</th>
-          <th class="num">库存金额</th><th>最近入库</th><th>操作</th>
+          <th class="num">库存成本</th><th>最近入库</th><th>操作</th>
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
@@ -104,7 +104,7 @@
     document.getElementById('kpiRow').innerHTML =
       kpi('产品品类', s.productCount, 'SKU 总数', '') +
       kpi('库存总量', UI.numFmt(s.totalQty), '各类产品库存合计', 'k-green') +
-      kpi('库存总值', UI.money(s.totalValue), '按采购单价估算', '') +
+      kpi('库存成本', UI.money(s.totalValue), '按采购价估算', '') +
       kpi('库存预警', s.alertCount, '偏低 ' + s.warnCount + ' · 缺货 ' + s.dangerCount, s.alertCount ? 'k-red' : 'k-green');
   }
 
@@ -157,7 +157,7 @@
         var stockColor = row.st.key === 'danger' ? 'color:var(--red-deep)' : (row.st.key === 'warn' ? 'color:var(--amber)' : '');
         return '<tr>' +
           '<td class="mono">' + esc(p.sku) + '</td>' +
-          '<td><span class="strong">' + esc(p.name) + '</span>' + (p.note ? '<br><span class="sub">' + esc(p.note) + '</span>' : '') + '</td>' +
+          '<td><span class="strong">' + esc(p.name) + '</span><br><span class="sub">' + esc(p.level || '') + (p.note ? ' · ' + esc(p.note) : '') + '</span></td>' +
           '<td>' + esc(p.category || '—') + '</td>' +
           '<td class="sub">' + esc(p.spec || '—') + '</td>' +
           '<td class="num"><span class="strong" style="' + stockColor + '">' + UI.numFmt(p.stock) + '</span> ' + esc(p.unit) + '</td>' +
@@ -219,18 +219,18 @@
       var p = row.p;
       var sup = p.supplierId ? Store.getSupplier(p.supplierId) : null;
       return {
-        '编号': p.sku, '名称': p.name, '类别': p.category, '规格': p.spec, '单位': p.unit,
+        '编号': p.sku, '名称': p.name, '类别': p.category, '级别': p.level, '规格': p.spec, '单位': p.unit,
         '库存': p.stock, '安全库存': p.safetyStock, '状态': row.st.label,
-        '采购价': p.price, '库存金额': row.value,
+        '采购价': p.cost, '库存成本': row.value,
         '供应商': sup ? sup.name : '', '最近入库': p.lastInboundAt || ''
       };
     });
     var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [12, 26, 10, 18, 6, 8, 10, 10, 10, 12, 24, 12].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [12, 26, 10, 8, 18, 6, 8, 10, 10, 10, 12, 24, 12].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '库存台账');
-    XLSX.writeFile(wb, '库存台账_' + Store.today().replace(/-/g, '') + '.xlsx');
-    UI.toast('已导出 库存台账_' + Store.today().replace(/-/g, '') + '.xlsx', 'ok');
+    XLSX.writeFile(wb, '烟花库存台账_' + Store.today().replace(/-/g, '') + '.xlsx');
+    UI.toast('已导出 烟花库存台账_' + Store.today().replace(/-/g, '') + '.xlsx', 'ok');
   });
 
   render();

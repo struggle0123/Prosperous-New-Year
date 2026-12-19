@@ -1,5 +1,5 @@
 /* ============================================================
-   采办台账 · 轻量 Canvas 图表 charts.js
+   恭喜发财 · 烟花进销存管理平台 · 轻量 Canvas 图表 charts.js
    折线图 / 环形图 / 横向条形图，无第三方依赖
    ============================================================ */
 (function () {
@@ -69,6 +69,7 @@
 
   function fmtTick(v) {
     if (Math.abs(v) >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+    if (Math.abs(v) >= 1000) return String(Math.round(v));
     if (v % 1 !== 0) return v.toFixed(1).replace(/\.0$/, '');
     return String(v);
   }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>总览 · 采办台账</title>
+<title>总览 · 恭喜发财</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -13,26 +13,26 @@
 <main class="container">
   <div class="page-head">
     <div>
-      <div class="eyebrow">Overview · 采办总览</div>
-      <h1>采办总览</h1>
-      <p class="page-desc">一屏掌握库存、预警与近期出入库动态。数据保存在当前浏览器中，随用随记。</p>
+      <div class="eyebrow">Overview · 经营总览</div>
+      <h1>经营总览</h1>
+      <p class="page-desc">一屏掌握烟花库存、销售与预警动态。数据保存在当前浏览器中，随用随记。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
       <a class="btn primary" href="inbound.html">＋ 进货入库</a>
-      <a class="btn" href="outbound.html">－ 产品出库</a>
+      <a class="btn" href="checkout.html">出库结算</a>
     </div>
   </div>
 
-  <section class="kpi-row" id="kpiRow"></section>
+  <section class="kpi-row c5" id="kpiRow"></section>
 
   <section class="grid-2">
     <div class="card">
-      <div class="card-head"><h2>近 14 天出入库</h2><span class="hint">按数量 · 每日统计</span></div>
+      <div class="card-head"><h2>近 14 天销售与采购</h2><span class="hint">按金额 · 每日统计</span></div>
       <div class="card-body"><div class="chart-box"><canvas id="trendChart"></canvas></div></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>分类库存占比</h2><span class="hint">按库存金额</span></div>
+      <div class="card-head"><h2>分类库存占比</h2><span class="hint">按库存成本</span></div>
       <div class="card-body"><div class="chart-box"><canvas id="catChart"></canvas></div></div>
     </div>
   </section>
@@ -52,26 +52,31 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>快捷入口</h2><span class="hint">四大核心模块</span></div>
+    <div class="card-head"><h2>快捷入口</h2><span class="hint">核心模块</span></div>
     <div class="card-body">
       <div class="quick-grid">
         <a class="quick-tile" href="products.html">
           <span class="q-k">MODULE 01</span>
           <span class="q-t">产品预览</span>
-          <span class="q-d">浏览产品卡片与实时库存，可直接下单出库</span>
+          <span class="q-d">浏览烟花产品档案与实时库存</span>
         </a>
         <a class="quick-tile" href="inbound.html">
           <span class="q-k">MODULE 02</span>
           <span class="q-t">进货入库</span>
-          <span class="q-d">登记采购到货，自动累加库存</span>
+          <span class="q-d">登记厂家到货，自动累加库存</span>
         </a>
         <a class="quick-tile" href="outbound.html">
           <span class="q-k">MODULE 03</span>
           <span class="q-t">产品出库</span>
-          <span class="q-d">登记领用出库，自动扣减库存</span>
+          <span class="q-d">登记单项出库，自动扣减库存</span>
+        </a>
+        <a class="quick-tile" href="checkout.html">
+          <span class="q-k">MODULE 04</span>
+          <span class="q-t">出库结算</span>
+          <span class="q-d">手机端快速开单：选品 → 结算 → 小票</span>
         </a>
         <a class="quick-tile" href="inventory.html">
-          <span class="q-k">MODULE 04</span>
+          <span class="q-k">MODULE 05</span>
           <span class="q-t">库存管理</span>
           <span class="q-d">库存台账、预警清单与盘点调整</span>
         </a>
@@ -105,8 +110,9 @@
     var s = Store.summary();
     document.getElementById('kpiRow').innerHTML =
       kpi('产品品类', s.productCount, 'SKU 总数', '') +
-      kpi('库存总量', UI.numFmt(s.totalQty), '各类产品库存合计', 'k-green') +
-      kpi('库存总值', UI.money(s.totalValue), '按采购单价估算', '') +
+      kpi('库存总量', UI.numFmt(s.totalQty), '各类烟花库存合计', 'k-green') +
+      kpi('库存成本', UI.money(s.totalValue), '按采购价估算', '') +
+      kpi('今日销售额', UI.money(s.todaySales), '今日出库金额', 'k-amber') +
       kpi('库存预警', s.alertCount, '其中缺货 ' + s.dangerCount + ' 项', s.alertCount ? 'k-red' : 'k-green');
   }
 
@@ -123,7 +129,7 @@
       return '<div class="alert-item">' +
         '<div>' +
           '<div class="a-name">' + UI.esc(p.name) + '</div>' +
-          '<div class="a-meta">' + UI.esc(p.sku) + ' · 安全库存 ' + UI.numFmt(p.safetyStock) + ' ' + UI.esc(p.unit) + '</div>' +
+          '<div class="a-meta">' + UI.esc(p.sku) + ' · ' + UI.esc(p.level || '') + ' · 安全库存 ' + UI.numFmt(p.safetyStock) + ' ' + UI.esc(p.unit) + '</div>' +
         '</div>' +
         '<div class="a-num">当前 <b>' + UI.numFmt(p.stock) + '</b> ' + UI.esc(p.unit) + ' ' + UI.statusBadge(x.st) +
           '<br><a class="small" href="inbound.html?product=' + encodeURIComponent(p.id) + '">去补货 →</a></div>' +
@@ -141,7 +147,7 @@
         '<span class="feed-date">' + f.date.slice(5) + '</span>' +
         tag +
         '<span class="feed-main"><span class="f-name">' + UI.esc(f.productName) + '</span> · ' + UI.numFmt(f.qty) + ' ' + UI.esc(f.unit) + '</span>' +
-        '<span class="feed-amt">' + (f.type === 'in' ? UI.money(f.amount) : '') + '</span>' +
+        '<span class="feed-amt">' + UI.money(f.amount) + '</span>' +
         '</div>';
     }).join('');
   }
@@ -151,8 +157,8 @@
     Charts.line(document.getElementById('trendChart'), {
       labels: t.map(function (r) { return r.label; }),
       series: [
-        { name: '入库', color: '#2f5d4f', data: t.map(function (r) { return r.inQty; }) },
-        { name: '出库', color: '#c2402b', data: t.map(function (r) { return r.outQty; }) }
+        { name: '采购入库', color: '#2f5d4f', data: t.map(function (r) { return r.inAmt; }) },
+        { name: '销售出库', color: '#c2402b', data: t.map(function (r) { return r.outAmt; }) }
       ]
     });
 
@@ -160,7 +166,7 @@
     Charts.donut(document.getElementById('catChart'), {
       items: cats.map(function (c, i) { return { label: c.name, value: c.value, color: Charts.palette(i) }; }),
       centerValue: UI.numFmt(Math.round(Store.summary().totalValue)),
-      centerLabel: '库存总值(元)'
+      centerLabel: '库存成本(元)'
     });
   }
 

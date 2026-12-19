@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>产品出库 · 采办台账</title>
+<title>产品出库 · 恭喜发财</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div>
       <div class="eyebrow">Module 03 · 产品出库</div>
       <h1>产品出库</h1>
-      <p class="page-desc">登记领用出库：填写数量、领用方与用途，提交后自动扣减库存并写入出库台账；数量不能超过当前库存。</p>
+      <p class="page-desc">登记单项出库：填写数量、客户与售价，提交后自动扣减库存并写入出库台账；数量不能超过当前库存。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
@@ -42,21 +42,25 @@
               <input type="number" id="outQty" min="1" step="1" placeholder="0" required>
             </div>
             <div class="field">
-              <label>领用方 / 客户</label>
-              <input id="outRecipient" placeholder="如：一工区">
+              <label>零售单价（元）</label>
+              <input type="number" id="outPrice" min="0" step="0.01" value="0">
+            </div>
+            <div class="field">
+              <label>客户 / 购买人</label>
+              <input id="outRecipient" placeholder="如：王家烟花零售点">
             </div>
             <div class="field">
               <label>用途</label>
-              <input id="outPurpose" placeholder="如：现场安装">
+              <input id="outPurpose" placeholder="如：零售补货">
             </div>
             <div class="field">
               <label>经办人</label>
               <input id="outOperator" value="管理员">
             </div>
-          </div>
-          <div class="field">
-            <label>备注</label>
-            <input id="outNote" placeholder="选填">
+            <div class="field">
+              <label>备注</label>
+              <input id="outNote" placeholder="选填">
+            </div>
           </div>
           <p class="small muted" id="outPreview">出库后库存：—</p>
           <div class="form-actions mt16">
@@ -72,7 +76,7 @@
       <div class="card-head">
         <h2>出库记录</h2>
         <div class="btn-row">
-          <input class="search" id="outSearch" placeholder="搜索 单号 / 产品 / 领用方" style="width:210px">
+          <input class="search" id="outSearch" placeholder="搜索 单号 / 产品 / 客户" style="width:210px">
           <button class="btn ghost small" id="outExport" type="button">↓ 导出 Excel</button>
         </div>
       </div>
@@ -82,8 +86,8 @@
             <thead>
               <tr>
                 <th>单号</th><th>日期</th><th>产品</th>
-                <th class="num">数量</th><th>领用方 / 客户</th><th>用途</th>
-                <th>经办人</th><th>备注</th><th></th>
+                <th class="num">数量</th><th class="num">单价</th><th class="num">金额</th>
+                <th>客户 / 购买人</th><th>收款</th><th>经办人</th><th></th>
               </tr>
             </thead>
             <tbody id="outTbody"></tbody>
@@ -108,6 +112,7 @@
   var outDate = document.getElementById('outDate');
   var outProduct = document.getElementById('outProduct');
   var outQty = document.getElementById('outQty');
+  var outPrice = document.getElementById('outPrice');
   var outRecipient = document.getElementById('outRecipient');
   var outPurpose = document.getElementById('outPurpose');
   var outOperator = document.getElementById('outOperator');
@@ -133,25 +138,32 @@
   function updatePreview() {
     var p = Store.getProduct(outProduct.value);
     var qty = Number(outQty.value) || 0;
+    var price = Number(outPrice.value) || 0;
     if (!p) { outPreview.textContent = '出库后库存：—'; outPreview.style.color = ''; return; }
-    if (qty <= 0) { outPreview.textContent = '当前库存：' + UI.numFmt(p.stock) + ' ' + p.unit; outPreview.style.color = ''; return; }
+    if (qty <= 0) { outPreview.textContent = '当前库存：' + UI.numFmt(p.stock) + ' ' + p.unit + ' · 零售价 ' + UI.money(p.price); outPreview.style.color = ''; return; }
     if (qty > Number(p.stock)) {
       outPreview.textContent = '库存不足：当前可用 ' + UI.numFmt(p.stock) + ' ' + p.unit;
       outPreview.style.color = 'var(--red-deep)';
       return;
     }
-    outPreview.textContent = '出库后库存：' + UI.numFmt(p.stock) + ' → ' + UI.numFmt(Number(p.stock) - qty) + ' ' + p.unit;
+    outPreview.textContent = '金额：' + UI.money(qty * price) + ' · 出库后库存：' + UI.numFmt(p.stock) + ' → ' + UI.numFmt(Number(p.stock) - qty) + ' ' + p.unit;
     outPreview.style.color = '';
   }
 
-  outProduct.addEventListener('change', updatePreview);
+  outProduct.addEventListener('change', function () {
+    var p = Store.getProduct(this.value);
+    if (p) outPrice.value = p.price || 0;
+    updatePreview();
+  });
   outQty.addEventListener('input', updatePreview);
+  outPrice.addEventListener('input', updatePreview);
 
   form.addEventListener('reset', function () {
     setTimeout(function () {
       outDate.value = Store.today();
       outOperator.value = '管理员';
       outProduct.value = '';
+      outPrice.value = 0;
       outPreview.textContent = '出库后库存：—';
     }, 0);
   });
@@ -163,16 +175,19 @@
         date: outDate.value || Store.today(),
         productId: outProduct.value,
         qty: Number(outQty.value) || 0,
+        unitPrice: Number(outPrice.value) || 0,
         recipient: outRecipient.value,
         purpose: outPurpose.value,
         operator: outOperator.value,
         note: outNote.value
       });
-      UI.toast('出库成功 · 单号 ' + rec.no + ' · ' + rec.qty + ' 件', 'ok');
+      UI.toast('出库成功 · 单号 ' + rec.no + ' · 金额 ' + UI.money(rec.amount), 'ok');
       var keepProduct = outProduct.value;
       outQty.value = '';
       outNote.value = '';
       fillProductSelect(keepProduct);
+      var kp = Store.getProduct(keepProduct);
+      if (kp) outPrice.value = kp.price || 0;
       updatePreview();
       renderRecords();
     } catch (err) {
@@ -189,35 +204,39 @@
     });
     if (!q) return list;
     return list.filter(function (r) {
-      return [r.no, r.productName, r.sku, r.recipient, r.purpose, r.operator, r.note].join(' ').toLowerCase().indexOf(q) >= 0;
+      return [r.no, r.productName, r.sku, r.recipient, r.purpose, r.operator, r.note, r.payMethod, r.settleNo].join(' ').toLowerCase().indexOf(q) >= 0;
     });
   }
 
   function renderRecords() {
     var list = filteredRecords();
-    var totalQty = 0;
-    list.forEach(function (r) { totalQty += Number(r.qty) || 0; });
+    var totalQty = 0, totalAmt = 0;
+    list.forEach(function (r) { totalQty += Number(r.qty) || 0; totalAmt += Number(r.amount) || 0; });
 
     if (!list.length) {
-      outTbody.innerHTML = '<tr><td colspan="9"><div class="empty">暂无出库记录</div></td></tr>';
+      outTbody.innerHTML = '<tr><td colspan="10"><div class="empty">暂无出库记录</div></td></tr>';
     } else {
       outTbody.innerHTML = list.map(function (r) {
         var p = Store.getProduct(r.productId);
         var unit = p ? p.unit : '';
+        var undoBtn = r.settleNo
+          ? '<span class="sub">—</span>'
+          : '<button class="btn danger small" data-undo="' + esc(r.id) + '" type="button">撤销</button>';
         return '<tr>' +
-          '<td class="mono">' + esc(r.no) + '</td>' +
+          '<td class="mono">' + esc(r.no) + (r.settleNo ? '<br><span class="sub">' + esc(r.settleNo) + '</span>' : '') + '</td>' +
           '<td class="mono">' + esc(r.date) + '</td>' +
           '<td><span class="strong">' + esc(r.productName) + '</span><br><span class="sub mono">' + esc(r.sku || '') + '</span></td>' +
           '<td class="num strong">' + UI.numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
+          '<td class="num">' + UI.money(r.unitPrice) + '</td>' +
+          '<td class="num strong">' + UI.money(r.amount) + '</td>' +
           '<td>' + esc(r.recipient || '—') + '</td>' +
-          '<td>' + esc(r.purpose || '—') + '</td>' +
+          '<td class="sub">' + esc(r.payMethod || '—') + '</td>' +
           '<td>' + esc(r.operator || '—') + '</td>' +
-          '<td class="sub">' + esc(r.note || '—') + '</td>' +
-          '<td><button class="btn danger small" data-undo="' + esc(r.id) + '" type="button">撤销</button></td>' +
+          '<td>' + undoBtn + '</td>' +
           '</tr>';
       }).join('');
     }
-    outStat.textContent = '当前显示 ' + list.length + ' 条 · 数量合计 ' + UI.numFmt(totalQty);
+    outStat.textContent = '当前显示 ' + list.length + ' 条 · 数量合计 ' + UI.numFmt(totalQty) + ' · 金额合计 ' + UI.money(totalAmt);
   }
 
   outTbody.addEventListener('click', function (e) {
@@ -246,12 +265,14 @@
       var p = Store.getProduct(r.productId);
       return {
         '单号': r.no, '日期': r.date, '产品': r.productName, '编号': r.sku || '',
-        '数量': r.qty, '单位': p ? p.unit : '', '领用方/客户': r.recipient || '',
-        '用途': r.purpose || '', '经办人': r.operator || '', '备注': r.note || ''
+        '数量': r.qty, '单位': p ? p.unit : '', '单价': r.unitPrice, '金额': r.amount,
+        '客户/购买人': r.recipient || '', '用途': r.purpose || '',
+        '收款方式': r.payMethod || '', '结算单号': r.settleNo || '',
+        '经办人': r.operator || '', '备注': r.note || ''
       };
     });
     var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [10, 12, 26, 12, 8, 6, 16, 16, 10, 18].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [10, 12, 24, 11, 8, 6, 10, 12, 16, 14, 10, 10, 10, 18].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '出库记录');
     XLSX.writeFile(wb, '出库记录_' + Store.today().replace(/-/g, '') + '.xlsx');
@@ -261,7 +282,11 @@
   /* ---------- 初始渲染 ---------- */
   fillProductSelect('');
   var pre = UI.param('product');
-  if (pre && Store.getProduct(pre)) outProduct.value = pre;
+  if (pre && Store.getProduct(pre)) {
+    outProduct.value = pre;
+    var pp = Store.getProduct(pre);
+    outPrice.value = pp.price || 0;
+  }
   updatePreview();
   renderRecords();
 })();

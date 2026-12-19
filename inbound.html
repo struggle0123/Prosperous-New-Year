@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>进货入库 · 采办台账</title>
+<title>进货入库 · 恭喜发财</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div>
       <div class="eyebrow">Module 02 · 进货入库</div>
       <h1>进货入库</h1>
-      <p class="page-desc">登记采购到货：选择产品、填写数量与单价，提交后自动累加库存并写入入库台账。</p>
+      <p class="page-desc">登记厂家到货：选择烟花产品、填写数量与采购单价，提交后自动累加库存并写入入库台账。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
@@ -47,7 +47,7 @@
             </div>
           </div>
           <div class="field">
-            <label>供应商</label>
+            <label>供应商 / 生产厂家</label>
             <select id="inSupplier"></select>
           </div>
           <div class="field">
@@ -152,7 +152,7 @@
   inProduct.addEventListener('change', function () {
     var p = Store.getProduct(this.value);
     if (p) {
-      inPrice.value = p.price || 0;
+      inPrice.value = p.cost || 0;
       inSupplier.value = p.supplierId || '';
     }
     updatePreview();
@@ -280,7 +280,7 @@
   if (pre && Store.getProduct(pre)) {
     inProduct.value = pre;
     var pp = Store.getProduct(pre);
-    inPrice.value = pp.price || 0;
+    inPrice.value = pp.cost || 0;
     inSupplier.value = pp.supplierId || '';
   }
   updatePreview();

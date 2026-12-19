@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出库结算 · 恭喜发财</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="page-checkout">
+<header class="topbar" id="site-header"></header>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Fast Checkout · 出库结算</div>
+      <h1>出库结算</h1>
+      <p class="page-desc">手机端快速开单：点选烟花产品、调整数量，一键结算出库并生成小票。</p>
+    </div>
+  </div>
+
+  <input class="search mb16" id="q" placeholder="搜索 产品名称 / 编号 / 规格…">
+  <div class="chipbar" id="catChips"></div>
+
+  <div class="ck-grid" id="ckGrid"></div>
+</main>
+
+<!-- 底部固定结算栏 -->
+<div class="ck-bar">
+  <div class="ck-bar-in">
+    <div class="ck-bar-info">
+      <span class="ck-count">已选 <b id="barCount">0</b> 件</span>
+      <span class="ck-total" id="barTotal">¥0.00</span>
+    </div>
+    <button class="btn primary ck-go" id="goSettle" type="button" disabled>去结算</button>
+  </div>
+</div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<!-- 结算购物车（手机端为底部抽屉） -->
+<dialog class="dlg sheet" id="cartDlg">
+  <div class="dlg-head">
+    <h3>结算单</h3>
+    <button class="dlg-close" data-close type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg-body">
+    <div id="cartList"></div>
+    <div class="cart-total-row"><span>合计</span><b id="cartTotal">¥0.00</b></div>
+
+    <div class="form-grid mt16">
+      <div class="field"><label>客户 / 购买人</label><input id="cCustomer" placeholder="如：王家烟花零售点"></div>
+      <div class="field"><label>经办人</label><input id="cOperator" value="管理员"></div>
+    </div>
+
+    <div class="field">
+      <label>收款方式</label>
+      <div class="pay-opts" id="payOpts">
+        <button type="button" class="pay-opt active" data-pay="微信">微信</button>
+        <button type="button" class="pay-opt" data-pay="支付宝">支付宝</button>
+        <button type="button" class="pay-opt" data-pay="现金">现金</button>
+        <button type="button" class="pay-opt" data-pay="挂账">挂账</button>
+      </div>
+    </div>
+
+    <div class="form-grid hidden" id="cashRow">
+      <div class="field"><label>实收金额（元）</label><input id="cReceived" type="number" min="0" step="0.01" value="0"></div>
+      <div class="field"><label>找零</label><div class="find-box" id="cChange">¥0.00</div></div>
+    </div>
+
+    <div class="field"><label>备注</label><input id="cNote" placeholder="选填"></div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" data-close type="button">继续挑选</button>
+    <button class="btn primary" id="confirmSettle" type="button">确认结算</button>
+  </div>
+</dialog>
+
+<!-- 结算成功小票 -->
+<dialog class="dlg" id="okDlg">
+  <div class="dlg-head">
+    <h3>结算成功</h3>
+    <button class="dlg-close" data-close type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg-body">
+    <div class="receipt">
+      <div class="rc-no" id="rcNo"></div>
+      <div class="rc-amount" id="rcAmount"></div>
+      <div class="rc-meta" id="rcMeta"></div>
+      <div class="rc-items" id="rcItems"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn primary" data-close type="button">完成</button>
+  </div>
+</dialog>
+
+<script src="assets/js/store.js"></script>
+<script src="assets/js/common.js"></script>
+<script>
+(function () {
+  UI.header('checkout');
+  var esc = UI.esc;
+
+  var cart = {};              // productId -> qty
+  var state = { q: '', cat: '' };
+  var payMethod = '微信';
+
+  var ckGrid = document.getElementById('ckGrid');
+  var catChips = document.getElementById('catChips');
+  var barCount = document.getElementById('barCount');
+  var barTotal = document.getElementById('barTotal');
+  var goSettle = document.getElementById('goSettle');
+  var cartList = document.getElementById('cartList');
+  var cartTotal = document.getElementById('cartTotal');
+  var confirmBtn = document.getElementById('confirmSettle');
+
+  /* ---------- 类别 chips ---------- */
+  function renderChips() {
+    var html = '<button type="button" class="chip-btn' + (state.cat === '' ? ' active' : '') + '" data-cat="">全部</button>';
+    Store.CATEGORIES.forEach(function (c) {
+      html += '<button type="button" class="chip-btn' + (state.cat === c ? ' active' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    });
+    catChips.innerHTML = html;
+  }
+
+  catChips.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-cat]') : null;
+    if (!btn) return;
+    state.cat = btn.getAttribute('data-cat');
+    renderChips();
+    renderGrid();
+  });
+
+  document.getElementById('q').addEventListener('input', function (e) {
+    state.q = e.target.value;
+    renderGrid();
+  });
+
+  /* ---------- 选品网格 ---------- */
+  function filtered() {
+    var q = state.q.trim().toLowerCase();
+    return Store.listProducts().filter(function (p) {
+      if (state.cat && p.category !== state.cat) return false;
+      if (q) {
+        var hay = [p.name, p.sku, p.spec, p.category, p.level].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  function cardHtml(p) {
+    var qty = cart[p.id] || 0;
+    var stock = Number(p.stock) || 0;
+    var low = stock <= Number(p.safetyStock) || stock <= 0;
+    return '<article class="ck-card' + (qty > 0 ? ' in-cart' : '') + '" data-id="' + esc(p.id) + '">' +
+      '<div class="ck-name">' + esc(p.name) + '</div>' +
+      '<div class="ck-meta">' + esc(p.category) + ' · ' + esc(p.level || '') + ' · ' + esc(p.spec || '—') + '</div>' +
+      '<div class="ck-row">' +
+        '<span class="ck-price">' + UI.money(p.price) + '<small> /' + esc(p.unit) + '</small></span>' +
+        '<span class="ck-stock' + (low ? ' low' : '') + '">库存 ' + UI.numFmt(stock) + '</span>' +
+      '</div>' +
+      '<div class="qty-ctl">' +
+        '<button type="button" data-step="-1"' + (qty <= 0 ? ' disabled' : '') + ' aria-label="减少">−</button>' +
+        '<span class="qty-val">' + qty + '</span>' +
+        '<button type="button" data-step="1"' + (qty >= stock ? ' disabled' : '') + ' aria-label="增加">＋</button>' +
+      '</div>' +
+      '</article>';
+  }
+
+  function renderGrid() {
+    var list = filtered();
+    if (!list.length) {
+      ckGrid.innerHTML = '<div class="empty" style="grid-column:1/-1">没有找到符合条件的产品</div>';
+      return;
+    }
+    ckGrid.innerHTML = list.map(cardHtml).join('');
+  }
+
+  ckGrid.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-step]') : null;
+    if (!btn) return;
+    var card = btn.closest('.ck-card');
+    if (!card) return;
+    var p = Store.getProduct(card.getAttribute('data-id'));
+    if (!p) return;
+    var step = Number(btn.getAttribute('data-step'));
+    changeQty(p.id, step);
+    renderGrid();
+    renderBar();
+  });
+
+  function changeQty(id, delta) {
+    var p = Store.getProduct(id);
+    if (!p) return;
+    var cur = cart[id] || 0;
+    var next = Math.min(cur + delta, Number(p.stock));
+    if (next <= 0) delete cart[id];
+    else cart[id] = next;
+  }
+
+  /* ---------- 底部结算栏 ---------- */
+  function cartStats() {
+    var count = 0, total = 0;
+    Object.keys(cart).forEach(function (id) {
+      var p = Store.getProduct(id);
+      if (!p) return;
+      count += cart[id];
+      total += cart[id] * Number(p.price || 0);
+    });
+    return { count: count, total: Math.round(total * 100) / 100 };
+  }
+
+  function renderBar() {
+    var s = cartStats();
+    barCount.textContent = s.count;
+    barTotal.textContent = UI.money(s.total);
+    goSettle.disabled = s.count === 0;
+  }
+
+  /* ---------- 结算购物车 ---------- */
+  function renderCart() {
+    var ids = Object.keys(cart);
+    if (!ids.length) {
+      cartList.innerHTML = '<div class="empty">购物车是空的</div>';
+      cartTotal.textContent = '¥0.00';
+      confirmBtn.textContent = '确认结算';
+      return;
+    }
+    cartList.innerHTML = ids.map(function (id) {
+      var p = Store.getProduct(id);
+      if (!p) return '';
+      var qty = cart[id];
+      var sub = Math.round(qty * Number(p.price) * 100) / 100;
+      return '<div class="cart-item" data-id="' + esc(id) + '">' +
+        '<div class="ci-main">' +
+          '<div class="ci-name">' + esc(p.name) + '</div>' +
+          '<div class="ci-sub">' + UI.money(p.price) + ' × ' + qty + ' ' + esc(p.unit) + '</div>' +
+        '</div>' +
+        '<div class="qty-ctl">' +
+          '<button type="button" data-step="-1" aria-label="减少">−</button>' +
+          '<span class="qty-val">' + qty + '</span>' +
+          '<button type="button" data-step="1" aria-label="增加"' + (qty >= Number(p.stock) ? ' disabled' : '') + '>＋</button>' +
+        '</div>' +
+        '<div class="ci-amt">' + UI.money(sub) + '</div>' +
+        '</div>';
+    }).join('');
+    var s = cartStats();
+    cartTotal.textContent = UI.money(s.total);
+    confirmBtn.textContent = '确认结算 ' + UI.money(s.total);
+  }
+
+  cartList.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-step]') : null;
+    if (!btn) return;
+    var item = btn.closest('.cart-item');
+    if (!item) return;
+    changeQty(item.getAttribute('data-id'), Number(btn.getAttribute('data-step')));
+    if (!Object.keys(cart).length) {
+      UI.closeDlg('cartDlg');
+      renderGrid();
+      renderBar();
+      return;
+    }
+    renderCart();
+    renderGrid();
+    renderBar();
+    syncCash();
+  });
+
+  /* ---------- 收款方式 / 找零 ---------- */
+  function updatePayUI() {
+    var opts = document.querySelectorAll('#payOpts .pay-opt');
+    for (var i = 0; i < opts.length; i++) {
+      opts[i].classList.toggle('active', opts[i].getAttribute('data-pay') === payMethod);
+    }
+    document.getElementById('cashRow').classList.toggle('hidden', payMethod !== '现金');
+  }
+
+  document.getElementById('payOpts').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-pay]') : null;
+    if (!b) return;
+    payMethod = b.getAttribute('data-pay');
+    updatePayUI();
+    syncCash();
+  });
+
+  function syncCash() {
+    if (payMethod !== '现金') return;
+    var total = cartStats().total;
+    var rec = Number(document.getElementById('cReceived').value) || 0;
+    var el = document.getElementById('cChange');
+    if (rec >= total) el.textContent = UI.money(rec - total);
+    else el.textContent = '还差 ' + UI.money(total - rec);
+  }
+
+  document.getElementById('cReceived').addEventListener('input', syncCash);
+
+  /* ---------- 打开结算弹窗 ---------- */
+  goSettle.addEventListener('click', function () {
+    if (!Object.keys(cart).length) return;
+    payMethod = '微信';
+    document.getElementById('cCustomer').value = '';
+    document.getElementById('cOperator').value = '管理员';
+    document.getElementById('cNote').value = '';
+    document.getElementById('cReceived').value = cartStats().total;
+    updatePayUI();
+    renderCart();
+    syncCash();
+    UI.openDlg('cartDlg');
+  });
+
+  /* ---------- 确认结算 ---------- */
+  confirmBtn.addEventListener('click', function () {
+    if (payMethod === '现金') {
+      var total = cartStats().total;
+      var rec = Number(document.getElementById('cReceived').value) || 0;
+      if (rec < total) {
+        UI.toast('实收金额不足，还差 ' + UI.money(total - rec), 'err');
+        return;
+      }
+    }
+    var items = Object.keys(cart).map(function (id) {
+      var p = Store.getProduct(id);
+      return { productId: id, qty: cart[id], unitPrice: p ? p.price : 0 };
+    });
+    try {
+      var settle = Store.settleCart({
+        customer: document.getElementById('cCustomer').value,
+        payMethod: payMethod,
+        operator: document.getElementById('cOperator').value,
+        note: document.getElementById('cNote').value,
+        received: payMethod === '现金' ? (Number(document.getElementById('cReceived').value) || 0) : undefined,
+        items: items
+      });
+      cart = {};
+      UI.closeDlg('cartDlg');
+      renderGrid();
+      renderBar();
+
+      /* 小票 */
+      document.getElementById('rcNo').textContent = '结算单 ' + settle.no + ' · ' + settle.date;
+      document.getElementById('rcAmount').textContent = UI.money(settle.totalAmount);
+      document.getElementById('rcMeta').textContent =
+        '共 ' + settle.totalQty + ' 件 · ' + settle.payMethod +
+        (settle.customer ? ' · ' + settle.customer : '') +
+        (settle.change ? ' · 找零 ' + UI.money(settle.change) : '');
+      document.getElementById('rcItems').innerHTML =
+        settle.items.map(function (it) {
+          return '<div class="rc-line"><span>' + esc(it.productName) + ' × ' + it.qty + '</span><span>' + UI.money(it.amount) + '</span></div>';
+        }).join('') +
+        '<div class="rc-total"><span>合计</span><span>' + UI.money(settle.totalAmount) + '</span></div>';
+      UI.openDlg('okDlg');
+      UI.toast('结算成功 · ' + settle.no, 'ok');
+    } catch (err) {
+      UI.toast(err.message, 'err');
+    }
+  });
+
+  /* ---------- 初始渲染 ---------- */
+  renderChips();
+  renderGrid();
+  renderBar();
+})();
+</script>
+</body>
+</html>

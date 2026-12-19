@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>统计报表 · 采办台账</title>
+<title>统计报表 · 恭喜发财</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div>
       <div class="eyebrow">Analytics · 统计报表</div>
       <h1>统计报表</h1>
-      <p class="page-desc">按时间区间查看出入库趋势、分类库存结构、出库排行与供应商供货金额。</p>
+      <p class="page-desc">按时间区间查看采购与销售趋势、分类库存结构、销售排行与供应商供货金额。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
@@ -31,18 +31,18 @@
 
   <section class="grid-2">
     <div class="card">
-      <div class="card-head"><h2>出入库趋势</h2><span class="hint" id="trendHint"></span></div>
+      <div class="card-head"><h2>采购与销售趋势</h2><span class="hint" id="trendHint"></span></div>
       <div class="card-body"><div class="chart-box tall"><canvas id="trendChart"></canvas></div></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>分类库存分布</h2><span class="hint">按库存金额 · 全部时间</span></div>
+      <div class="card-head"><h2>分类库存分布</h2><span class="hint">按库存成本 · 全部时间</span></div>
       <div class="card-body"><div class="chart-box tall"><canvas id="catChart"></canvas></div></div>
     </div>
   </section>
 
   <section class="grid-2">
     <div class="card">
-      <div class="card-head"><h2>出库排行 Top 8</h2><span class="hint" id="topHint"></span></div>
+      <div class="card-head"><h2>销售排行 Top 8</h2><span class="hint" id="topHint"></span></div>
       <div class="card-body"><div class="chart-box tall"><canvas id="topChart"></canvas></div></div>
     </div>
     <div class="card">
@@ -57,7 +57,7 @@
       <div class="table-wrap">
         <table class="ledger">
           <thead>
-            <tr><th>类别</th><th class="num">品项数</th><th class="num">库存数量</th><th class="num">库存金额</th><th class="num">金额占比</th></tr>
+            <tr><th>类别</th><th class="num">品项数</th><th class="num">库存数量</th><th class="num">库存成本</th><th class="num">金额占比</th></tr>
           </thead>
           <tbody id="catTbody"></tbody>
         </table>
@@ -94,17 +94,17 @@
 
   function render() {
     var t = Store.trend(state.days);
-    var inQty = 0, outQty = 0, inAmt = 0;
-    t.forEach(function (r) { inQty += r.inQty; outQty += r.outQty; inAmt += r.inAmt; });
+    var inQty = 0, outQty = 0, inAmt = 0, outAmt = 0;
+    t.forEach(function (r) { inQty += r.inQty; outQty += r.outQty; inAmt += r.inAmt; outAmt += r.outAmt; });
     var s = Store.summary();
 
     document.getElementById('kpiRow').innerHTML =
-      kpi('期间入库数量', UI.numFmt(inQty), '近 ' + state.days + ' 天', 'k-green') +
-      kpi('期间出库数量', UI.numFmt(outQty), '近 ' + state.days + ' 天', 'k-red') +
-      kpi('期间入库金额', UI.money(inAmt), '近 ' + state.days + ' 天采购金额', '') +
-      kpi('当前库存总值', UI.money(s.totalValue), '现有库存按采购价估算', '');
+      kpi('期间入库金额', UI.money(inAmt), '近 ' + state.days + ' 天采购金额', 'k-green') +
+      kpi('期间销售额', UI.money(outAmt), '近 ' + state.days + ' 天销售金额', 'k-red') +
+      kpi('期间出库数量', UI.numFmt(outQty), '近 ' + state.days + ' 天', '') +
+      kpi('当前库存成本', UI.money(s.totalValue), '现有库存按采购价估算', '');
 
-    document.getElementById('trendHint').textContent = '近 ' + state.days + ' 天 · 按数量每日统计';
+    document.getElementById('trendHint').textContent = '近 ' + state.days + ' 天 · 按金额每日统计';
     ChartLine(t);
     renderCategory();
     renderTop();
@@ -116,8 +116,8 @@
     Charts.line(document.getElementById('trendChart'), {
       labels: t.map(function (r) { return r.label; }),
       series: [
-        { name: '入库', color: '#2f5d4f', data: t.map(function (r) { return r.inQty; }) },
-        { name: '出库', color: '#c2402b', data: t.map(function (r) { return r.outQty; }) }
+        { name: '采购入库', color: '#2f5d4f', data: t.map(function (r) { return r.inAmt; }) },
+        { name: '销售出库', color: '#c2402b', data: t.map(function (r) { return r.outAmt; }) }
       ]
     });
   }
@@ -127,16 +127,16 @@
     Charts.donut(document.getElementById('catChart'), {
       items: cats.map(function (c, i) { return { label: c.name, value: c.value, color: Charts.palette(i) }; }),
       centerValue: UI.numFmt(Math.round(Store.summary().totalValue)),
-      centerLabel: '库存总值(元)'
+      centerLabel: '库存成本(元)'
     });
   }
 
   function renderTop() {
     var top = Store.topOutbound(8, state.days);
-    document.getElementById('topHint').textContent = '近 ' + state.days + ' 天累计出库数量';
+    document.getElementById('topHint').textContent = '近 ' + state.days + ' 天累计销售额';
     Charts.hbar(document.getElementById('topChart'), {
-      items: top.map(function (x, i) { return { label: x.name, value: x.qty, color: Charts.palette(i) }; }),
-      valueFmt: function (v) { return UI.numFmt(v); }
+      items: top.map(function (x, i) { return { label: x.name, value: x.amount, color: Charts.palette(i) }; }),
+      valueFmt: compactMoney
     });
   }
 

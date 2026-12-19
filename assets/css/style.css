@@ -1,5 +1,5 @@
 /* ============================================================
-   采办台账 · PROCUREMENT LEDGER — 全站共享样式
+   恭喜发财 · 烟花进销存管理平台 — 全站共享样式
    ============================================================ */
 :root{
   --paper:#f3eee2;
@@ -198,7 +198,7 @@ table.ledger .btn-row{flex-wrap:nowrap;}
 .split .sticky{position:sticky;top:80px;}
 
 /* ---------- 快捷入口 ---------- */
-.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.quick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
 .quick-tile{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);text-decoration:none;box-shadow:3px 3px 0 rgba(29,26,22,.06);}
 .quick-tile:hover{text-decoration:none;background:#fffdf7;transform:translate(-1px,-1px);box-shadow:5px 5px 0 rgba(29,26,22,.09);}
 .quick-tile .q-k{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--red);}
@@ -271,4 +271,87 @@ dialog.dlg::backdrop{background:rgba(29,26,22,.55);}
   .form-grid{grid-template-columns:1fr;}
   .quick-grid{grid-template-columns:1fr 1fr;}
   .chart-box{height:220px;}
+}
+/* ============================================================
+   烟花进销存 · 出库结算（移动端优先） & 新增组件
+   ============================================================ */
+.kpi-row.c5{grid-template-columns:repeat(5,1fr);}
+.level-tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:3px;border:1px solid rgba(194,64,43,.35);color:var(--red-deep);background:var(--red-soft);margin-left:4px;}
+
+/* 类别筛选 chips */
+.chipbar{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;-webkit-overflow-scrolling:touch;}
+.chip-btn{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink-2);font-size:13px;cursor:pointer;white-space:nowrap;}
+.chip-btn.active{background:var(--ink);color:#f6f1e3;border-color:var(--ink);font-weight:600;}
+
+/* 结算选品卡片 */
+.ck-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px;}
+.ck-card{display:flex;flex-direction:column;background:var(--paper-2);border:1px solid var(--line);border-radius:8px;padding:12px;box-shadow:3px 3px 0 rgba(29,26,22,.06);}
+.ck-card.in-cart{border-color:var(--red);box-shadow:0 0 0 1px var(--red), 3px 3px 0 rgba(194,64,43,.25);}
+.ck-name{font-family:var(--serif);font-size:16px;font-weight:700;line-height:1.35;}
+.ck-meta{font-size:11px;color:var(--muted);margin-top:3px;min-height:16px;}
+.ck-row{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:8px;}
+.ck-price{font-family:var(--mono);font-weight:700;font-size:17px;}
+.ck-price small{font-weight:400;font-size:10px;color:var(--muted);}
+.ck-stock{font-size:11px;color:var(--muted);white-space:nowrap;}
+.ck-stock.low{color:var(--red-deep);}
+
+/* 数量步进器 */
+.qty-ctl{display:flex;align-items:center;justify-content:space-between;margin-top:10px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fffdf7;}
+.qty-ctl button{width:38px;height:36px;border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:var(--ink);}
+.qty-ctl button:active{background:rgba(29,26,22,.08);}
+.qty-ctl button:disabled{color:rgba(29,26,22,.25);cursor:not-allowed;}
+.qty-ctl .qty-val{flex:1;text-align:center;font-family:var(--mono);font-weight:700;font-size:15px;}
+
+/* 底部固定结算栏 */
+.ck-bar{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--ink);color:#f6f1e3;box-shadow:0 -6px 24px rgba(0,0,0,.25);}
+.ck-bar-in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px;}
+.ck-bar-info{display:flex;flex-direction:column;line-height:1.25;}
+.ck-count{font-size:12px;opacity:.75;}
+.ck-total{font-family:var(--mono);font-size:24px;font-weight:700;}
+.ck-go{margin-left:auto;min-width:118px;padding:12px 24px;font-size:15px;}
+.ck-go:disabled{opacity:.4;}
+body.page-checkout main{padding-bottom:110px;}
+
+/* 底部抽屉弹窗（手机端） */
+dialog.sheet{width:min(520px,100vw);}
+.cart-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line-soft);}
+.cart-item:last-child{border-bottom:none;}
+.cart-item .ci-main{flex:1;min-width:0;}
+.cart-item .ci-name{font-size:14px;font-weight:600;line-height:1.3;}
+.cart-item .ci-sub{font-size:11px;color:var(--muted);font-family:var(--mono);}
+.cart-item .qty-ctl{width:112px;margin-top:0;flex:0 0 auto;}
+.cart-item .qty-ctl button{width:30px;height:30px;font-size:15px;}
+.cart-item .qty-ctl .qty-val{font-size:13px;}
+.cart-item .ci-amt{font-family:var(--mono);font-size:13px;font-weight:700;min-width:64px;text-align:right;}
+.cart-total-row{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 6px;border-top:2px solid var(--ink);margin-top:10px;font-size:14px;}
+.cart-total-row b{font-family:var(--mono);font-size:24px;color:var(--red-deep);}
+.pay-opts{display:flex;gap:8px;flex-wrap:wrap;}
+.pay-opt{flex:1 1 20%;padding:9px 6px;border:1px solid var(--line);border-radius:6px;background:#fffdf7;cursor:pointer;font-size:13px;color:var(--ink-2);}
+.pay-opt.active{background:var(--ink);color:#f6f1e3;border-color:var(--ink);font-weight:600;}
+.find-box{height:38px;display:flex;align-items:center;padding:0 11px;border:1px dashed var(--line);border-radius:4px;background:var(--paper-3);font-family:var(--mono);font-weight:700;font-size:15px;}
+
+/* 结算成功小票 */
+.receipt{text-align:center;padding:6px 0;}
+.rc-no{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--muted);}
+.rc-amount{font-family:var(--mono);font-size:40px;font-weight:800;margin:8px 0 4px;}
+.rc-meta{font-size:12px;color:var(--muted);}
+.rc-items{margin-top:14px;text-align:left;border-top:1px dashed var(--line);padding-top:10px;}
+.rc-line{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;}
+.rc-line span:last-child{font-family:var(--mono);white-space:nowrap;}
+.rc-total{display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:6px;}
+
+@media (max-width:980px){
+  .kpi-row.c5{grid-template-columns:repeat(2,1fr);}
+}
+@media (max-width:620px){
+  .kpi-row.c5{grid-template-columns:1fr 1fr;}
+  dialog.dlg.sheet{margin:auto 0 0 0;width:100vw;max-width:100vw;border-radius:16px 16px 0 0;}
+  dialog.dlg.sheet .dlg-foot{border-radius:0;}
+  .ck-grid{grid-template-columns:repeat(2,1fr);gap:10px;}
+  .ck-card{padding:10px;}
+  .ck-name{font-size:15px;}
+  .ck-bar-in{padding:10px 14px;}
+  .ck-total{font-size:22px;}
+  .ck-go{min-width:100px;padding:11px 18px;}
+  .cart-item .ci-amt{min-width:56px;}
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>产品预览 · 采办台账</title>
+<title>产品预览 · 恭喜发财</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div>
       <div class="eyebrow">Module 01 · 产品预览</div>
       <h1>产品预览</h1>
-      <p class="page-desc">浏览产品档案与实时库存，卡片上可直接「下单出库」。支持 Excel 模板导入与产品清单导出。</p>
+      <p class="page-desc">浏览烟花产品档案与实时库存，卡片上可直接「下单出库」。支持 Excel 模板导入与产品清单导出。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
@@ -25,6 +25,9 @@
   <div class="toolbar">
     <div class="grow"><input class="search" id="q" placeholder="搜索名称 / 编号 / 规格…"></div>
     <select class="select" id="catFilter"><option value="">全部类别</option></select>
+    <select class="select" id="levelFilter">
+      <option value="">全部级别</option>
+    </select>
     <select class="select" id="stFilter">
       <option value="">全部状态</option>
       <option value="ok">库存充足</option>
@@ -54,14 +57,16 @@
   <div class="dlg-body">
     <div class="form-grid">
       <div class="field"><label>产品编号 SKU</label><input id="pfSku" placeholder="留空自动生成"></div>
-      <div class="field"><label>产品名称<span class="req">*</span></label><input id="pfName" placeholder="如：热镀锌膨胀螺栓 M10×80"></div>
+      <div class="field"><label>产品名称<span class="req">*</span></label><input id="pfName" placeholder="如：大地红鞭炮 2000响"></div>
       <div class="field"><label>类别</label><select id="pfCategory"></select></div>
-      <div class="field"><label>规格</label><input id="pfSpec" placeholder="如：M10×80 · 100支/盒"></div>
+      <div class="field"><label>产品级别</label><select id="pfLevel"></select></div>
+      <div class="field"><label>规格</label><input id="pfSpec" placeholder="如：2000响/挂"></div>
       <div class="field"><label>单位</label><select id="pfUnit"></select></div>
-      <div class="field"><label>采购单价（元）</label><input id="pfPrice" type="number" step="0.01" min="0" value="0"></div>
+      <div class="field"><label>零售单价（元）</label><input id="pfPrice" type="number" step="0.01" min="0" value="0"></div>
+      <div class="field"><label>采购价（元）</label><input id="pfCost" type="number" step="0.01" min="0" value="0"></div>
       <div class="field"><label id="pfStockLabel">初始库存</label><input id="pfStock" type="number" step="1" min="0" value="0"></div>
       <div class="field"><label>安全库存</label><input id="pfSafety" type="number" step="1" min="0" value="0"></div>
-      <div class="field full"><label>供应商</label><select id="pfSupplier"></select></div>
+      <div class="field full"><label>供应商 / 生产厂家</label><select id="pfSupplier"></select></div>
       <div class="field full"><label>备注</label><textarea id="pfNote"></textarea></div>
     </div>
   </div>
@@ -82,8 +87,8 @@
     <p class="small muted" id="outDlgInfo"></p>
     <div class="form-grid mt16">
       <div class="field"><label>出库数量<span class="req">*</span></label><input id="odQty" type="number" step="1" min="1" value="1"></div>
-      <div class="field"><label>领用方 / 客户</label><input id="odRecipient" placeholder="如：一工区"></div>
-      <div class="field"><label>用途</label><input id="odPurpose" placeholder="如：现场安装"></div>
+      <div class="field"><label>客户 / 购买人</label><input id="odRecipient" placeholder="如：王家烟花零售点"></div>
+      <div class="field"><label>用途</label><input id="odPurpose" placeholder="如：零售补货"></div>
       <div class="field"><label>经办人</label><input id="odOperator" value="管理员"></div>
       <div class="field full"><label>备注</label><input id="odNote"></div>
     </div>
@@ -102,7 +107,7 @@
   UI.header('products');
   var esc = UI.esc;
 
-  var state = { q: '', cat: '', status: '' };
+  var state = { q: '', cat: '', level: '', status: '' };
   var editingId = null;
   var outProductId = null;
 
@@ -111,9 +116,17 @@
   Store.CATEGORIES.forEach(function (c) {
     catFilter.insertAdjacentHTML('beforeend', '<option value="' + esc(c) + '">' + esc(c) + '</option>');
   });
+  var levelFilter = document.getElementById('levelFilter');
+  Store.LEVELS.forEach(function (c) {
+    levelFilter.insertAdjacentHTML('beforeend', '<option value="' + esc(c) + '">' + esc(c) + '</option>');
+  });
   var pfCategory = document.getElementById('pfCategory');
   Store.CATEGORIES.forEach(function (c) {
     pfCategory.insertAdjacentHTML('beforeend', '<option value="' + esc(c) + '">' + esc(c) + '</option>');
+  });
+  var pfLevel = document.getElementById('pfLevel');
+  Store.LEVELS.forEach(function (c) {
+    pfLevel.insertAdjacentHTML('beforeend', '<option value="' + esc(c) + '">' + esc(c) + '</option>');
   });
   var pfUnit = document.getElementById('pfUnit');
   Store.UNITS.forEach(function (u) {
@@ -134,9 +147,10 @@
     var q = state.q.trim().toLowerCase();
     return Store.listProducts().filter(function (p) {
       if (state.cat && p.category !== state.cat) return false;
+      if (state.level && p.level !== state.level) return false;
       if (state.status && Store.statusOf(p).key !== state.status) return false;
       if (q) {
-        var hay = [p.name, p.sku, p.spec, p.note, p.category].join(' ').toLowerCase();
+        var hay = [p.name, p.sku, p.spec, p.note, p.category, p.level].join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -147,7 +161,8 @@
     var st = Store.statusOf(p);
     var sup = p.supplierId ? Store.getSupplier(p.supplierId) : null;
     return '<article class="pcard" data-id="' + esc(p.id) + '">' +
-      '<div class="pcard-top"><span class="cat-chip">' + esc(p.category || '未分类') + '</span>' +
+      '<div class="pcard-top"><span class="cat-chip">' + esc(p.category || '未分类') +
+        '<span class="level-tag" style="margin-left:6px">' + esc(p.level || '—') + '</span></span>' +
         '<span class="pcard-sku">' + esc(p.sku) + '</span></div>' +
       '<div class="pcard-body">' +
         '<h3>' + esc(p.name) + '</h3>' +
@@ -155,7 +170,7 @@
         '<div class="pcard-stock"><span class="num">' + UI.numFmt(p.stock) + '</span>' +
           '<span class="unit">' + esc(p.unit) + '</span>' + UI.statusBadge(st) + '</div>' +
       '</div>' +
-      '<div class="pcard-meta">供应商：' + esc(sup ? sup.name : '未指定') + '</div>' +
+      '<div class="pcard-meta">厂家：' + esc(sup ? sup.name : '未指定') + '</div>' +
       '<div class="pcard-foot">' +
         '<span class="pcard-price">' + UI.money(p.price) + '<small> /' + esc(p.unit) + '</small></span>' +
         '<button class="btn small ghost" data-act="edit" type="button">编辑</button>' +
@@ -187,6 +202,7 @@
   /* ---------- 搜索 / 筛选 ---------- */
   document.getElementById('q').addEventListener('input', function (e) { state.q = e.target.value; render(); });
   catFilter.addEventListener('change', function (e) { state.cat = e.target.value; render(); });
+  levelFilter.addEventListener('change', function (e) { state.level = e.target.value; render(); });
   document.getElementById('stFilter').addEventListener('change', function (e) { state.status = e.target.value; render(); });
 
   /* ---------- 卡片按钮（事件委托） ---------- */
@@ -211,9 +227,11 @@
     document.getElementById('pfSku').value = p ? p.sku : '';
     document.getElementById('pfName').value = p ? p.name : '';
     document.getElementById('pfCategory').value = p ? (p.category || '其他') : Store.CATEGORIES[0];
+    document.getElementById('pfLevel').value = p ? (p.level || 'C级') : 'C级';
     document.getElementById('pfSpec').value = p ? (p.spec || '') : '';
-    document.getElementById('pfUnit').value = p ? (p.unit || '个') : '个';
+    document.getElementById('pfUnit').value = p ? (p.unit || '件') : '件';
     document.getElementById('pfPrice').value = p ? p.price : 0;
+    document.getElementById('pfCost').value = p ? (p.cost || 0) : 0;
     document.getElementById('pfStock').value = p ? p.stock : 0;
     document.getElementById('pfSafety').value = p ? p.safetyStock : 0;
     document.getElementById('pfSupplier').value = p ? (p.supplierId || '') : '';
@@ -229,9 +247,11 @@
       sku: document.getElementById('pfSku').value.trim(),
       name: document.getElementById('pfName').value.trim(),
       category: document.getElementById('pfCategory').value,
+      level: document.getElementById('pfLevel').value,
       spec: document.getElementById('pfSpec').value.trim(),
       unit: document.getElementById('pfUnit').value,
       price: Number(document.getElementById('pfPrice').value) || 0,
+      cost: Number(document.getElementById('pfCost').value) || 0,
       stock: Number(document.getElementById('pfStock').value) || 0,
       safetyStock: Number(document.getElementById('pfSafety').value) || 0,
       supplierId: document.getElementById('pfSupplier').value,
@@ -274,7 +294,7 @@
     outProductId = p.id;
     document.getElementById('outDlgTitle').textContent = '下单出库 · ' + p.name;
     document.getElementById('outDlgInfo').textContent =
-      '编号 ' + p.sku + ' · 当前可出库 ' + UI.numFmt(p.stock) + ' ' + p.unit + ' · 安全库存 ' + UI.numFmt(p.safetyStock) + ' ' + p.unit;
+      '编号 ' + p.sku + ' · ' + (p.level || '') + ' · 当前可出库 ' + UI.numFmt(p.stock) + ' ' + p.unit + ' · 零售价 ' + UI.money(p.price);
     document.getElementById('odQty').value = 1;
     document.getElementById('odQty').max = p.stock;
     document.getElementById('odRecipient').value = '';
@@ -297,7 +317,7 @@
         note: document.getElementById('odNote').value
       });
       UI.closeDlg('outDlg');
-      UI.toast('已出库 ' + rec.qty + ' 件 · 单号 ' + rec.no, 'ok');
+      UI.toast('已出库 ' + rec.qty + ' · 金额 ' + UI.money(rec.amount) + ' · 单号 ' + rec.no, 'ok');
       render();
     } catch (err) {
       UI.toast(err.message, 'err');
@@ -328,24 +348,24 @@
     var rows = Store.listProducts().map(function (p) {
       var sup = p.supplierId ? Store.getSupplier(p.supplierId) : null;
       return {
-        '编号': p.sku, '名称': p.name, '类别': p.category, '规格': p.spec, '单位': p.unit,
-        '采购价': p.price, '库存': p.stock, '安全库存': p.safetyStock,
+        '编号': p.sku, '名称': p.name, '类别': p.category, '级别': p.level, '规格': p.spec, '单位': p.unit,
+        '零售价': p.price, '采购价': p.cost, '库存': p.stock, '安全库存': p.safetyStock,
         '供应商': sup ? sup.name : '', '备注': p.note
       };
     });
-    downloadXlsx(rows, '产品清单', '产品清单_' + dateStamp() + '.xlsx', [12, 26, 10, 18, 6, 10, 8, 10, 22, 18]);
-    UI.toast('已导出 产品清单_' + dateStamp() + '.xlsx', 'ok');
+    downloadXlsx(rows, '产品清单', '烟花产品清单_' + dateStamp() + '.xlsx', [12, 24, 12, 8, 18, 6, 10, 10, 8, 10, 24, 18]);
+    UI.toast('已导出 烟花产品清单_' + dateStamp() + '.xlsx', 'ok');
   });
 
   document.getElementById('tplBtn').addEventListener('click', function () {
     if (!requireXlsx()) return;
     var rows = [{
-      '编号': 'CG-9001', '名称': '（示例）不锈钢扎带 4.6×200mm', '类别': '五金工具',
-      '规格': '100根/包', '单位': '包', '采购价': 26, '库存': 0, '安全库存': 10,
-      '供应商': '襄阳恒通五金机电有限公司', '备注': '示例行，导入前请删除'
+      '编号': 'YH-9001', '名称': '（示例）超大号礼花筒', '类别': '吐珠类', '级别': 'C级',
+      '规格': '30发/支', '单位': '支', '零售价': 35, '采购价': 22, '库存': 0, '安全库存': 10,
+      '供应商': '湖南省浏阳市花炮集团有限公司', '备注': '示例行，导入前请删除'
     }];
-    downloadXlsx(rows, '产品导入模板', '产品导入模板.xlsx', [12, 30, 10, 18, 6, 10, 8, 10, 24, 20]);
-    UI.toast('已下载 产品导入模板.xlsx', 'ok');
+    downloadXlsx(rows, '产品导入模板', '烟花产品导入模板.xlsx', [12, 26, 12, 8, 18, 6, 10, 10, 8, 10, 26, 20]);
+    UI.toast('已下载 烟花产品导入模板.xlsx', 'ok');
   });
 
   var fileInput = document.getElementById('importFile');
@@ -384,8 +404,10 @@
           if (!name && !sku) { skipped++; return; }
           var category = n['类别'] || n['分类'] || n['category'] || '其他';
           if (Store.CATEGORIES.indexOf(category) < 0) category = '其他';
-          var unit = n['单位'] || n['unit'] || '个';
-          var supName = n['供应商'] || n['supplier'] || '';
+          var level = n['级别'] || n['产品级别'] || n['level'] || 'C级';
+          if (Store.LEVELS.indexOf(level) < 0) level = 'C级';
+          var unit = n['单位'] || n['unit'] || '件';
+          var supName = n['供应商'] || n['生产厂家'] || n['厂家'] || n['supplier'] || '';
           var supplierId = '';
           if (supName) {
             var hit = null;
@@ -394,10 +416,11 @@
             supplierId = hit.id;
           }
           var payload = {
-            sku: sku, name: name, category: category,
+            sku: sku, name: name, category: category, level: level,
             spec: n['规格'] || n['spec'] || '',
             unit: unit,
-            price: Number(n['采购价'] || n['采购单价'] || n['单价'] || n['price']) || 0,
+            price: Number(n['零售价'] || n['零售单价'] || n['售价'] || n['price']) || 0,
+            cost: Number(n['采购价'] || n['采购单价'] || n['进价'] || n['cost']) || 0,
             stock: Number(n['库存'] || n['stock'] || 0) || 0,
             safetyStock: Number(n['安全库存'] || n['safetystock'] || 0) || 0,
             supplierId: supplierId,
