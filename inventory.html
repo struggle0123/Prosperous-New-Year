@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>库存管理 · 采办台账</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="topbar" id="site-header"></header>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Module 04 · 库存管理</div>
+      <h1>库存管理</h1>
+      <p class="page-desc">库存总台账：查看每个产品的实时库存、安全库存与库存金额；支持预警筛选、快捷入库/出库和盘点调整。</p>
+    </div>
+    <div class="head-aside">
+      <span class="date-chip" data-today></span>
+      <a class="btn primary" href="inbound.html">＋ 进货入库</a>
+    </div>
+  </div>
+
+  <section class="kpi-row" id="kpiRow"></section>
+  <div id="alertBanner"></div>
+
+  <div class="toolbar">
+    <div class="grow"><input class="search" id="q" placeholder="搜索 编号 / 名称 / 规格…"></div>
+    <select class="select" id="catFilter"><option value="">全部类别</option></select>
+    <select class="select" id="stFilter">
+      <option value="">全部状态</option>
+      <option value="danger">缺货</option>
+      <option value="warn">库存偏低</option>
+      <option value="ok">库存充足</option>
+    </select>
+    <button class="btn ghost small" id="exportBtn" type="button">↓ 导出库存表</button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>编号</th><th>产品</th><th>类别</th><th>规格</th>
+          <th class="num">库存</th><th class="num">安全库存</th><th>状态</th>
+          <th class="num">库存金额</th><th>最近入库</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <p class="stat-line mt8" id="statLine"></p>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<!-- 盘点调整 -->
+<dialog class="dlg" id="adjDlg">
+  <div class="dlg-head">
+    <h3>库存盘点调整</h3>
+    <button class="dlg-close" data-close type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg-body">
+    <p class="small muted" id="adjInfo"></p>
+    <div class="form-grid mt16">
+      <div class="field"><label>盘点后库存数量<span class="req">*</span></label><input id="adjNewStock" type="number" min="0" step="1"></div>
+      <div class="field"><label>调整原因</label><input id="adjNote" placeholder="如：月度盘点盈亏损耗"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" data-close type="button">取消</button>
+    <button class="btn primary" id="adjSave" type="button">确认调整</button>
+  </div>
+</dialog>
+
+<script src="assets/js/store.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/vendor/xlsx.full.min.js"></script>
+<script>
+(function () {
+  UI.header('inventory');
+  var esc = UI.esc;
+
+  var state = { q: '', cat: '', status: '' };
+  var adjProductId = null;
+  var rank = { danger: 0, warn: 1, ok: 2 };
+
+  var catFilter = document.getElementById('catFilter');
+  Store.CATEGORIES.forEach(function (c) {
+    catFilter.insertAdjacentHTML('beforeend', '<option value="' + esc(c) + '">' + esc(c) + '</option>');
+  });
+
+  function kpi(label, value, sub, cls) {
+    return '<div class="kpi ' + (cls || '') + '">' +
+      '<div class="kpi-label">' + label + '</div>' +
+      '<div class="kpi-value">' + value + '</div>' +
+      '<div class="kpi-sub">' + sub + '</div>' +
+      '</div>';
+  }
+
+  function renderKpis() {
+    var s = Store.summary();
+    document.getElementById('kpiRow').innerHTML =
+      kpi('产品品类', s.productCount, 'SKU 总数', '') +
+      kpi('库存总量', UI.numFmt(s.totalQty), '各类产品库存合计', 'k-green') +
+      kpi('库存总值', UI.money(s.totalValue), '按采购单价估算', '') +
+      kpi('库存预警', s.alertCount, '偏低 ' + s.warnCount + ' · 缺货 ' + s.dangerCount, s.alertCount ? 'k-red' : 'k-green');
+  }
+
+  function renderBanner() {
+    var low = Store.lowStockList();
+    var box = document.getElementById('alertBanner');
+    if (!low.length) { box.innerHTML = ''; return; }
+    var chips = low.map(function (x) {
+      var p = x.p;
+      return '<span class="chip"><b>' + UI.esc(p.name) + '</b> ' + UI.numFmt(p.stock) + '/' + UI.numFmt(p.safetyStock) + ' ' + UI.esc(p.unit) + '</span>';
+    }).join('');
+    box.innerHTML = '<div class="alert-banner"><b>库存预警 · 共 ' + low.length + ' 项</b>（库存 ≤ 安全库存）' +
+      '<div class="chip-list">' + chips + '</div></div>';
+  }
+
+  function getRows() {
+    var q = state.q.trim().toLowerCase();
+    var rows = Store.inventoryRows().filter(function (row) {
+      var p = row.p;
+      if (state.cat && p.category !== state.cat) return false;
+      if (state.status && row.st.key !== state.status) return false;
+      if (q) {
+        var hay = [p.sku, p.name, p.spec, p.category, p.note].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    rows.sort(function (a, b) {
+      var r = rank[a.st.key] - rank[b.st.key];
+      if (r !== 0) return r;
+      var ra = a.p.safetyStock > 0 ? a.p.stock / a.p.safetyStock : 99;
+      var rb = b.p.safetyStock > 0 ? b.p.stock / b.p.safetyStock : 99;
+      if (ra !== rb) return ra - rb;
+      return a.p.name.localeCompare(b.p.name, 'zh-CN');
+    });
+    return rows;
+  }
+
+  function render() {
+    renderKpis();
+    renderBanner();
+
+    var rows = getRows();
+    var tbody = document.getElementById('tbody');
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="10"><div class="empty">没有找到符合条件的库存记录</div></td></tr>';
+    } else {
+      tbody.innerHTML = rows.map(function (row) {
+        var p = row.p;
+        var stockColor = row.st.key === 'danger' ? 'color:var(--red-deep)' : (row.st.key === 'warn' ? 'color:var(--amber)' : '');
+        return '<tr>' +
+          '<td class="mono">' + esc(p.sku) + '</td>' +
+          '<td><span class="strong">' + esc(p.name) + '</span>' + (p.note ? '<br><span class="sub">' + esc(p.note) + '</span>' : '') + '</td>' +
+          '<td>' + esc(p.category || '—') + '</td>' +
+          '<td class="sub">' + esc(p.spec || '—') + '</td>' +
+          '<td class="num"><span class="strong" style="' + stockColor + '">' + UI.numFmt(p.stock) + '</span> ' + esc(p.unit) + '</td>' +
+          '<td class="num">' + UI.numFmt(p.safetyStock) + ' ' + esc(p.unit) + '</td>' +
+          '<td>' + UI.statusBadge(row.st) + '</td>' +
+          '<td class="num">' + UI.money(row.value) + '</td>' +
+          '<td class="mono sub">' + esc(p.lastInboundAt || '—') + '</td>' +
+          '<td>' +
+            '<div class="btn-row">' +
+              '<a class="btn ghost small" href="inbound.html?product=' + encodeURIComponent(p.id) + '">入库</a>' +
+              '<a class="btn ghost small" href="outbound.html?product=' + encodeURIComponent(p.id) + '">出库</a>' +
+              '<button class="btn ghost small" data-adj="' + esc(p.id) + '" type="button">盘点</button>' +
+            '</div>' +
+          '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    var totalValue = 0, totalQty = 0;
+    rows.forEach(function (r) { totalValue += r.value; totalQty += Number(r.p.stock) || 0; });
+    document.getElementById('statLine').textContent =
+      '当前显示 ' + rows.length + ' 条 · 库存合计 ' + UI.numFmt(totalQty) + ' · 金额合计 ' + UI.money(totalValue);
+  }
+
+  document.getElementById('q').addEventListener('input', function (e) { state.q = e.target.value; render(); });
+  catFilter.addEventListener('change', function (e) { state.cat = e.target.value; render(); });
+  document.getElementById('stFilter').addEventListener('change', function (e) { state.status = e.target.value; render(); });
+
+  /* ---------- 盘点 ---------- */
+  document.getElementById('tbody').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-adj]') : null;
+    if (!btn) return;
+    var p = Store.getProduct(btn.getAttribute('data-adj'));
+    if (!p) return;
+    adjProductId = p.id;
+    document.getElementById('adjInfo').textContent =
+      p.name + '（' + p.sku + '） · 当前库存 ' + UI.numFmt(p.stock) + ' ' + p.unit + ' · 安全库存 ' + UI.numFmt(p.safetyStock) + ' ' + p.unit;
+    document.getElementById('adjNewStock').value = p.stock;
+    document.getElementById('adjNote').value = '';
+    UI.openDlg('adjDlg');
+  });
+
+  document.getElementById('adjSave').addEventListener('click', function () {
+    if (!adjProductId) return;
+    try {
+      Store.adjustStock(adjProductId, Number(document.getElementById('adjNewStock').value) || 0, document.getElementById('adjNote').value);
+      UI.closeDlg('adjDlg');
+      UI.toast('库存已调整', 'ok');
+      render();
+    } catch (err) {
+      UI.toast(err.message, 'err');
+    }
+  });
+
+  /* ---------- 导出 ---------- */
+  document.getElementById('exportBtn').addEventListener('click', function () {
+    if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
+    var rows = Store.inventoryRows().slice().sort(function (a, b) { return a.p.sku < b.p.sku ? -1 : 1; }).map(function (row) {
+      var p = row.p;
+      var sup = p.supplierId ? Store.getSupplier(p.supplierId) : null;
+      return {
+        '编号': p.sku, '名称': p.name, '类别': p.category, '规格': p.spec, '单位': p.unit,
+        '库存': p.stock, '安全库存': p.safetyStock, '状态': row.st.label,
+        '采购价': p.price, '库存金额': row.value,
+        '供应商': sup ? sup.name : '', '最近入库': p.lastInboundAt || ''
+      };
+    });
+    var ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [12, 26, 10, 18, 6, 8, 10, 10, 10, 12, 24, 12].map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '库存台账');
+    XLSX.writeFile(wb, '库存台账_' + Store.today().replace(/-/g, '') + '.xlsx');
+    UI.toast('已导出 库存台账_' + Store.today().replace(/-/g, '') + '.xlsx', 'ok');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

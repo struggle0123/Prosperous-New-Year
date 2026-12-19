@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>进货入库 · 采办台账</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="topbar" id="site-header"></header>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Module 02 · 进货入库</div>
+      <h1>进货入库</h1>
+      <p class="page-desc">登记采购到货：选择产品、填写数量与单价，提交后自动累加库存并写入入库台账。</p>
+    </div>
+    <div class="head-aside">
+      <span class="date-chip" data-today></span>
+    </div>
+  </div>
+
+  <div class="split">
+    <!-- 入库表单 -->
+    <div class="card sticky">
+      <div class="card-head"><h2>新建入库单</h2><span class="hint">单号自动生成</span></div>
+      <div class="card-body">
+        <form id="inForm" autocomplete="off">
+          <div class="field">
+            <label>入库日期<span class="req">*</span></label>
+            <input type="date" id="inDate" required>
+          </div>
+          <div class="field">
+            <label>产品<span class="req">*</span></label>
+            <select id="inProduct" required></select>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>数量<span class="req">*</span></label>
+              <input type="number" id="inQty" min="1" step="1" placeholder="0" required>
+            </div>
+            <div class="field">
+              <label>采购单价（元）</label>
+              <input type="number" id="inPrice" min="0" step="0.01" value="0">
+            </div>
+          </div>
+          <div class="field">
+            <label>供应商</label>
+            <select id="inSupplier"></select>
+          </div>
+          <div class="field">
+            <label>经办人</label>
+            <input id="inOperator" value="管理员">
+          </div>
+          <div class="field">
+            <label>备注</label>
+            <input id="inNote" placeholder="选填">
+          </div>
+          <p class="small muted" id="inPreview">金额：—</p>
+          <div class="form-actions mt16">
+            <button class="btn ghost" type="reset">重置</button>
+            <button class="btn primary" type="submit">提交入库单</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 入库记录 -->
+    <div class="card">
+      <div class="card-head">
+        <h2>入库记录</h2>
+        <div class="btn-row">
+          <input class="search" id="inSearch" placeholder="搜索 单号 / 产品 / 供应商" style="width:210px">
+          <button class="btn ghost small" id="inExport" type="button">↓ 导出 Excel</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table class="ledger">
+            <thead>
+              <tr>
+                <th>单号</th><th>日期</th><th>产品</th>
+                <th class="num">数量</th><th class="num">单价</th><th class="num">金额</th>
+                <th>供应商</th><th>经办人</th><th>备注</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="inTbody"></tbody>
+          </table>
+        </div>
+        <p class="stat-line mt8" id="inStat"></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="assets/js/store.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/vendor/xlsx.full.min.js"></script>
+<script>
+(function () {
+  UI.header('inbound');
+  var esc = UI.esc;
+
+  var inDate = document.getElementById('inDate');
+  var inProduct = document.getElementById('inProduct');
+  var inQty = document.getElementById('inQty');
+  var inPrice = document.getElementById('inPrice');
+  var inSupplier = document.getElementById('inSupplier');
+  var inOperator = document.getElementById('inOperator');
+  var inNote = document.getElementById('inNote');
+  var inPreview = document.getElementById('inPreview');
+  var inSearch = document.getElementById('inSearch');
+  var inTbody = document.getElementById('inTbody');
+  var inStat = document.getElementById('inStat');
+  var form = document.getElementById('inForm');
+
+  inDate.value = Store.today();
+
+  function fillProductSelect(keepValue) {
+    var prev = keepValue !== undefined ? keepValue : inProduct.value;
+    var opts = '<option value="">请选择产品…</option>';
+    Store.listProducts().forEach(function (p) {
+      opts += '<option value="' + esc(p.id) + '">' + esc(p.name) + '（库存 ' + UI.numFmt(p.stock) + ' ' + esc(p.unit) + '）</option>';
+    });
+    inProduct.innerHTML = opts;
+    if (prev) inProduct.value = prev;
+  }
+
+  function fillSupplierSelect(keepValue) {
+    var prev = keepValue !== undefined ? keepValue : inSupplier.value;
+    var opts = '<option value="">未指定</option>';
+    Store.listSuppliers().forEach(function (s) {
+      opts += '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+    });
+    inSupplier.innerHTML = opts;
+    if (prev) inSupplier.value = prev;
+  }
+
+  function updatePreview() {
+    var p = Store.getProduct(inProduct.value);
+    var qty = Number(inQty.value) || 0;
+    var price = Number(inPrice.value) || 0;
+    if (!p || qty <= 0) { inPreview.textContent = '金额：—'; return; }
+    inPreview.textContent = '金额：' + UI.money(qty * price) +
+      ' · 入库后库存：' + UI.numFmt(p.stock) + ' → ' + UI.numFmt(Number(p.stock) + qty) + ' ' + p.unit;
+  }
+
+  inProduct.addEventListener('change', function () {
+    var p = Store.getProduct(this.value);
+    if (p) {
+      inPrice.value = p.price || 0;
+      inSupplier.value = p.supplierId || '';
+    }
+    updatePreview();
+  });
+  inQty.addEventListener('input', updatePreview);
+  inPrice.addEventListener('input', updatePreview);
+
+  form.addEventListener('reset', function () {
+    setTimeout(function () {
+      inDate.value = Store.today();
+      inOperator.value = '管理员';
+      inProduct.value = '';
+      inSupplier.value = '';
+      inPreview.textContent = '金额：—';
+    }, 0);
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    try {
+      var rec = Store.addInbound({
+        date: inDate.value || Store.today(),
+        productId: inProduct.value,
+        qty: Number(inQty.value) || 0,
+        unitPrice: Number(inPrice.value) || 0,
+        supplierId: inSupplier.value,
+        operator: inOperator.value,
+        note: inNote.value
+      });
+      UI.toast('入库成功 · 单号 ' + rec.no + ' · 金额 ' + UI.money(rec.amount), 'ok');
+      var keepProduct = inProduct.value;
+      inQty.value = '';
+      inNote.value = '';
+      fillProductSelect(keepProduct);
+      updatePreview();
+      renderRecords();
+    } catch (err) {
+      UI.toast(err.message, 'err');
+    }
+  });
+
+  /* ---------- 记录列表 ---------- */
+  function filteredRecords() {
+    var q = (inSearch.value || '').trim().toLowerCase();
+    var list = Store.listInbound().slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    if (!q) return list;
+    return list.filter(function (r) {
+      return [r.no, r.productName, r.sku, r.supplierName, r.operator, r.note].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function renderRecords() {
+    var list = filteredRecords();
+    var totalQty = 0, totalAmt = 0;
+    list.forEach(function (r) { totalQty += Number(r.qty) || 0; totalAmt += Number(r.amount) || 0; });
+
+    if (!list.length) {
+      inTbody.innerHTML = '<tr><td colspan="10"><div class="empty">暂无入库记录</div></td></tr>';
+    } else {
+      inTbody.innerHTML = list.map(function (r) {
+        var p = Store.getProduct(r.productId);
+        var unit = p ? p.unit : '';
+        return '<tr>' +
+          '<td class="mono">' + esc(r.no) + '</td>' +
+          '<td class="mono">' + esc(r.date) + '</td>' +
+          '<td><span class="strong">' + esc(r.productName) + '</span><br><span class="sub mono">' + esc(r.sku || '') + '</span></td>' +
+          '<td class="num">' + UI.numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
+          '<td class="num">' + UI.money(r.unitPrice) + '</td>' +
+          '<td class="num strong">' + UI.money(r.amount) + '</td>' +
+          '<td>' + esc(r.supplierName || '—') + '</td>' +
+          '<td>' + esc(r.operator || '—') + '</td>' +
+          '<td class="sub">' + esc(r.note || '—') + '</td>' +
+          '<td><button class="btn danger small" data-undo="' + esc(r.id) + '" type="button">撤销</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    inStat.textContent = '当前显示 ' + list.length + ' 条 · 数量合计 ' + UI.numFmt(totalQty) + ' · 金额合计 ' + UI.money(totalAmt);
+  }
+
+  inTbody.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-undo]') : null;
+    if (!btn) return;
+    if (confirm('确定撤销这条入库记录吗？撤销后库存会相应扣回。')) {
+      try {
+        Store.undoInbound(btn.getAttribute('data-undo'));
+        UI.toast('入库记录已撤销', 'ok');
+        fillProductSelect();
+        renderRecords();
+        updatePreview();
+      } catch (err) {
+        UI.toast(err.message, 'err');
+      }
+    }
+  });
+
+  inSearch.addEventListener('input', renderRecords);
+
+  /* ---------- 导出 ---------- */
+  document.getElementById('inExport').addEventListener('click', function () {
+    if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
+    var list = filteredRecords().slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    var rows = list.map(function (r) {
+      var p = Store.getProduct(r.productId);
+      return {
+        '单号': r.no, '日期': r.date, '产品': r.productName, '编号': r.sku || '',
+        '数量': r.qty, '单位': p ? p.unit : '', '单价': r.unitPrice, '金额': r.amount,
+        '供应商': r.supplierName || '', '经办人': r.operator || '', '备注': r.note || ''
+      };
+    });
+    var ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [10, 12, 26, 12, 8, 6, 10, 12, 24, 10, 18].map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '入库记录');
+    XLSX.writeFile(wb, '入库记录_' + Store.today().replace(/-/g, '') + '.xlsx');
+    UI.toast('已导出 ' + rows.length + ' 条入库记录', 'ok');
+  });
+
+  /* ---------- 初始渲染 ---------- */
+  fillSupplierSelect('');
+  fillProductSelect('');
+  var pre = UI.param('product');
+  if (pre && Store.getProduct(pre)) {
+    inProduct.value = pre;
+    var pp = Store.getProduct(pre);
+    inPrice.value = pp.price || 0;
+    inSupplier.value = pp.supplierId || '';
+  }
+  updatePreview();
+  renderRecords();
+})();
+</script>
+</body>
+</html>

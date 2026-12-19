@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>统计报表 · 采办台账</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="topbar" id="site-header"></header>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Analytics · 统计报表</div>
+      <h1>统计报表</h1>
+      <p class="page-desc">按时间区间查看出入库趋势、分类库存结构、出库排行与供应商供货金额。</p>
+    </div>
+    <div class="head-aside">
+      <span class="date-chip" data-today></span>
+      <div class="btn-row" id="periodRow">
+        <button class="btn ghost small" data-days="7" type="button">近 7 天</button>
+        <button class="btn small primary" data-days="14" type="button">近 14 天</button>
+        <button class="btn ghost small" data-days="30" type="button">近 30 天</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="kpi-row" id="kpiRow"></section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head"><h2>出入库趋势</h2><span class="hint" id="trendHint"></span></div>
+      <div class="card-body"><div class="chart-box tall"><canvas id="trendChart"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>分类库存分布</h2><span class="hint">按库存金额 · 全部时间</span></div>
+      <div class="card-body"><div class="chart-box tall"><canvas id="catChart"></canvas></div></div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head"><h2>出库排行 Top 8</h2><span class="hint" id="topHint"></span></div>
+      <div class="card-body"><div class="chart-box tall"><canvas id="topChart"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>供应商供货金额</h2><span class="hint" id="supHint"></span></div>
+      <div class="card-body"><div class="chart-box tall"><canvas id="supChart"></canvas></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>分类库存明细</h2><span class="hint">全部时间</span></div>
+    <div class="card-body">
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr><th>类别</th><th class="num">品项数</th><th class="num">库存数量</th><th class="num">库存金额</th><th class="num">金额占比</th></tr>
+          </thead>
+          <tbody id="catTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="assets/js/store.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/charts.js"></script>
+<script>
+(function () {
+  UI.header('stats');
+  var esc = UI.esc;
+
+  var state = { days: 14 };
+
+  function kpi(label, value, sub, cls) {
+    return '<div class="kpi ' + (cls || '') + '">' +
+      '<div class="kpi-label">' + label + '</div>' +
+      '<div class="kpi-value">' + value + '</div>' +
+      '<div class="kpi-sub">' + sub + '</div>' +
+      '</div>';
+  }
+
+  function compactMoney(v) {
+    v = Number(v) || 0;
+    if (v >= 10000) return '¥' + (v / 10000).toFixed(1) + '万';
+    return '¥' + Math.round(v).toLocaleString('zh-CN');
+  }
+
+  function render() {
+    var t = Store.trend(state.days);
+    var inQty = 0, outQty = 0, inAmt = 0;
+    t.forEach(function (r) { inQty += r.inQty; outQty += r.outQty; inAmt += r.inAmt; });
+    var s = Store.summary();
+
+    document.getElementById('kpiRow').innerHTML =
+      kpi('期间入库数量', UI.numFmt(inQty), '近 ' + state.days + ' 天', 'k-green') +
+      kpi('期间出库数量', UI.numFmt(outQty), '近 ' + state.days + ' 天', 'k-red') +
+      kpi('期间入库金额', UI.money(inAmt), '近 ' + state.days + ' 天采购金额', '') +
+      kpi('当前库存总值', UI.money(s.totalValue), '现有库存按采购价估算', '');
+
+    document.getElementById('trendHint').textContent = '近 ' + state.days + ' 天 · 按数量每日统计';
+    ChartLine(t);
+    renderCategory();
+    renderTop();
+    renderSupplier();
+    renderCategoryTable();
+  }
+
+  function ChartLine(t) {
+    Charts.line(document.getElementById('trendChart'), {
+      labels: t.map(function (r) { return r.label; }),
+      series: [
+        { name: '入库', color: '#2f5d4f', data: t.map(function (r) { return r.inQty; }) },
+        { name: '出库', color: '#c2402b', data: t.map(function (r) { return r.outQty; }) }
+      ]
+    });
+  }
+
+  function renderCategory() {
+    var cats = Store.categoryStock();
+    Charts.donut(document.getElementById('catChart'), {
+      items: cats.map(function (c, i) { return { label: c.name, value: c.value, color: Charts.palette(i) }; }),
+      centerValue: UI.numFmt(Math.round(Store.summary().totalValue)),
+      centerLabel: '库存总值(元)'
+    });
+  }
+
+  function renderTop() {
+    var top = Store.topOutbound(8, state.days);
+    document.getElementById('topHint').textContent = '近 ' + state.days + ' 天累计出库数量';
+    Charts.hbar(document.getElementById('topChart'), {
+      items: top.map(function (x, i) { return { label: x.name, value: x.qty, color: Charts.palette(i) }; }),
+      valueFmt: function (v) { return UI.numFmt(v); }
+    });
+  }
+
+  function renderSupplier() {
+    var sup = Store.supplierInbound(state.days).slice(0, 8);
+    document.getElementById('supHint').textContent = '近 ' + state.days + ' 天累计入库金额';
+    Charts.hbar(document.getElementById('supChart'), {
+      items: sup.map(function (x, i) { return { label: x.name, value: x.amount, color: Charts.palette(i) }; }),
+      valueFmt: compactMoney
+    });
+  }
+
+  function renderCategoryTable() {
+    var cats = Store.categoryStock();
+    var total = 0;
+    cats.forEach(function (c) { total += c.value; });
+    var tbody = document.getElementById('catTbody');
+    if (!cats.length) { tbody.innerHTML = '<tr><td colspan="5"><div class="empty">暂无数据</div></td></tr>'; return; }
+    tbody.innerHTML = cats.map(function (c) {
+      var pct = total ? (c.value / total * 100).toFixed(1) : '0.0';
+      return '<tr>' +
+        '<td class="strong">' + esc(c.name) + '</td>' +
+        '<td class="num">' + c.count + '</td>' +
+        '<td class="num">' + UI.numFmt(c.qty) + '</td>' +
+        '<td class="num">' + UI.money(c.value) + '</td>' +
+        '<td class="num">' + pct + '%</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  document.getElementById('periodRow').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-days]') : null;
+    if (!btn) return;
+    state.days = Number(btn.getAttribute('data-days')) || 14;
+    var buttons = document.querySelectorAll('#periodRow [data-days]');
+    for (var i = 0; i < buttons.length; i++) {
+      var b = buttons[i];
+      var active = Number(b.getAttribute('data-days')) === state.days;
+      b.className = active ? 'btn small primary' : 'btn ghost small';
+    }
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

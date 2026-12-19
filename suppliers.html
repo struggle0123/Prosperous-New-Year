@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>供应商 · 采办台账</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="topbar" id="site-header"></header>
+
+<main class="container">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Suppliers · 供应商管理</div>
+      <h1>供应商</h1>
+      <p class="page-desc">维护供应商档案（联系人、电话、地址、备注），并查看每家供应商的供货产品种类数。</p>
+    </div>
+    <div class="head-aside">
+      <span class="date-chip" data-today></span>
+      <button class="btn primary" id="addBtn" type="button">＋ 新增供应商</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="grow"><input class="search" id="q" placeholder="搜索 名称 / 联系人 / 电话…"></div>
+  </div>
+
+  <div class="sup-grid" id="supGrid"></div>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<dialog class="dlg" id="supDlg">
+  <div class="dlg-head">
+    <h3 id="supDlgTitle">新增供应商</h3>
+    <button class="dlg-close" data-close type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg-body">
+    <div class="form-grid">
+      <div class="field full"><label>供应商名称<span class="req">*</span></label><input id="sfName" placeholder="如：襄阳恒通五金机电有限公司"></div>
+      <div class="field"><label>联系人</label><input id="sfContact"></div>
+      <div class="field"><label>电话</label><input id="sfPhone"></div>
+      <div class="field full"><label>地址</label><input id="sfAddress"></div>
+      <div class="field full"><label>备注</label><textarea id="sfNote"></textarea></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn danger left hidden" id="sfDeleteBtn" type="button">删除供应商</button>
+    <button class="btn ghost" data-close type="button">取消</button>
+    <button class="btn primary" id="sfSaveBtn" type="button">保存</button>
+  </div>
+</dialog>
+
+<script src="assets/js/store.js"></script>
+<script src="assets/js/common.js"></script>
+<script>
+(function () {
+  UI.header('suppliers');
+  var esc = UI.esc;
+
+  var editingId = null;
+
+  function render() {
+    var q = (document.getElementById('q').value || '').trim().toLowerCase();
+    var list = Store.listSuppliers().filter(function (s) {
+      if (!q) return true;
+      return [s.name, s.contact, s.phone, s.address, s.note].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+
+    var grid = document.getElementById('supGrid');
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1">暂无供应商' + (q ? '匹配' : '') + '，点击右上角「新增供应商」添加</div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (s) {
+      var count = Store.supplierProductCount(s.id);
+      return '<article class="sup-card" data-id="' + esc(s.id) + '">' +
+        '<h3>' + esc(s.name) + '</h3>' +
+        '<div class="sup-line"><b>联系人</b><span>' + esc(s.contact || '—') + '</span></div>' +
+        '<div class="sup-line"><b>电话</b><span class="mono">' + esc(s.phone || '—') + '</span></div>' +
+        '<div class="sup-line"><b>地址</b><span>' + esc(s.address || '—') + '</span></div>' +
+        (s.note ? '<div class="sup-note">' + esc(s.note) + '</div>' : '') +
+        '<div class="sup-foot">' +
+          '<span class="sup-count">供货 ' + count + ' 种</span>' +
+          '<button class="btn ghost small" data-edit type="button">编辑</button>' +
+        '</div>' +
+        '</article>';
+    }).join('');
+  }
+
+  function openDialog(s) {
+    editingId = s ? s.id : null;
+    document.getElementById('supDlgTitle').textContent = s ? '编辑供应商' : '新增供应商';
+    document.getElementById('sfName').value = s ? s.name : '';
+    document.getElementById('sfContact').value = s ? s.contact : '';
+    document.getElementById('sfPhone').value = s ? s.phone : '';
+    document.getElementById('sfAddress').value = s ? s.address : '';
+    document.getElementById('sfNote').value = s ? s.note : '';
+    document.getElementById('sfDeleteBtn').classList.toggle('hidden', !s);
+    UI.openDlg('supDlg');
+  }
+
+  document.getElementById('addBtn').addEventListener('click', function () { openDialog(null); });
+  document.getElementById('q').addEventListener('input', render);
+
+  document.getElementById('supGrid').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-edit]') : null;
+    if (!btn) return;
+    var card = btn.closest('.sup-card');
+    if (!card) return;
+    var s = Store.getSupplier(card.getAttribute('data-id'));
+    if (s) openDialog(s);
+  });
+
+  document.getElementById('sfSaveBtn').addEventListener('click', function () {
+    var data = {
+      name: document.getElementById('sfName').value.trim(),
+      contact: document.getElementById('sfContact').value.trim(),
+      phone: document.getElementById('sfPhone').value.trim(),
+      address: document.getElementById('sfAddress').value.trim(),
+      note: document.getElementById('sfNote').value.trim()
+    };
+    try {
+      if (editingId) {
+        Store.updateSupplier(editingId, data);
+        UI.toast('供应商已更新', 'ok');
+      } else {
+        Store.addSupplier(data);
+        UI.toast('供应商已新增', 'ok');
+      }
+      UI.closeDlg('supDlg');
+      render();
+    } catch (err) {
+      UI.toast(err.message, 'err');
+    }
+  });
+
+  document.getElementById('sfDeleteBtn').addEventListener('click', function () {
+    if (!editingId) return;
+    var s = Store.getSupplier(editingId);
+    if (!s) return;
+    var cnt = Store.supplierProductCount(editingId);
+    var msg = '确定删除供应商「' + s.name + '」吗？';
+    if (cnt) msg += '\n该供应商名下有 ' + cnt + ' 种产品，删除后这些产品的供应商会变为「未指定」。';
+    if (confirm(msg)) {
+      Store.deleteSupplier(editingId);
+      UI.closeDlg('supDlg');
+      UI.toast('供应商已删除', 'ok');
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
