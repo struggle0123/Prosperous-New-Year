@@ -259,9 +259,9 @@
   /* ---------- 入库批量导入 ---------- */
   document.getElementById('inTplBtn').addEventListener('click', function () {
     if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
-    var rows = [{ '烟花名称': '（示例）大地红鞭炮 2000响', '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27 }];
+    var rows = [{ '烟花名称': '（示例）大地红鞭炮 2000响', '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27, '单位': '件' }];
     var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [26, 8, 10, 10, 10].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [26, 8, 10, 10, 10, 8].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '入库导入模板');
     XLSX.writeFile(wb, '入库导入模板.xlsx');
@@ -304,21 +304,24 @@
           var casePrice = Number(n['整件单价'] || 0) || 0;
           var piecePrice = Number(n['每个单价'] || 0) || 0;
           if (!casePrice && piecePrice > 0) casePrice = Math.round(piecePrice * pcs * 100) / 100;
-          if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100) / 100;
-          if (!(casePrice > 0)) { skipped++; return; }
+if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100) / 100;
+          var unitIn = n['单位'] || '';
+          var unit = unitIn || (pcs > 1 ? '件' : '个');
 
           var all = Store.listProducts();
           var hit = null;
           for (var i = 0; i < all.length; i++) if (String(all[i].name).trim() === name) { hit = all[i]; break; }
           if (!hit) {
             hit = Store.addProduct({
-              name: name, unit: '件', category: '烟花', level: 'C级',
+              name: name, unit: unit, category: Store.inferCategory(name), level: 'C级',
               pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice,
               price: 0, stock: 0, safetyStock: 0
             });
             created++;
           } else {
-            Store.updateProduct(hit.id, { pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice });
+            var upd = { pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice };
+            if (unitIn) upd.unit = unitIn;
+            Store.updateProduct(hit.id, upd);
           }
           Store.addInbound({
             date: Store.today(), productId: hit.id, qty: qty, unitPrice: casePrice,

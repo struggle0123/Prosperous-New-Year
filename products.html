@@ -357,10 +357,11 @@
         '件数': p.stock,
         '每件几个': p.pcsPerCase || 1,
         '整件单价': p.cost,
-        '每个单价': p.costPiece || 0
+        '每个单价': p.costPiece || 0,
+        '单位': p.unit
       };
     });
-    downloadXlsx(rows, '烟花产品清单', '烟花产品清单_' + dateStamp() + '.xlsx', [26, 8, 10, 10, 10]);
+    downloadXlsx(rows, '烟花产品清单', '烟花产品清单_' + dateStamp() + '.xlsx', [26, 8, 10, 10, 10, 8]);
     UI.toast('已导出 烟花产品清单_' + dateStamp() + '.xlsx', 'ok');
   });
 
@@ -368,9 +369,9 @@
     if (!requireXlsx()) return;
     var rows = [{
       '烟花名称': '（示例）大地红鞭炮 2000响',
-      '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27
+      '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27, '单位': '件'
     }];
-    downloadXlsx(rows, '产品导入模板', '烟花产品导入模板.xlsx', [26, 8, 10, 10, 10]);
+    downloadXlsx(rows, '产品导入模板', '烟花产品导入模板.xlsx', [26, 8, 10, 10, 10, 8]);
     UI.toast('已下载 烟花产品导入模板.xlsx', 'ok');
   });
 
@@ -413,6 +414,8 @@
           var piecePrice = Number(n['每个单价'] || 0) || 0;
           if (!casePrice && piecePrice > 0) casePrice = Math.round(piecePrice * pcs * 100) / 100;
           if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100) / 100;
+          var unitIn = n['单位'] || '';
+          var unit = unitIn || (pcs > 1 ? '件' : '个');
 
           var all = Store.listProducts();
           var existing = null;
@@ -420,11 +423,13 @@
             if (String(all[j].name).trim() === name) { existing = all[j]; break; }
           }
           if (existing) {
-            Store.updateProduct(existing.id, { pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice, stock: qty });
+            var upd = { pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice, stock: qty };
+            if (unitIn) upd.unit = unitIn;
+            Store.updateProduct(existing.id, upd);
             updated++;
           } else {
             Store.addProduct({
-              name: name, unit: '件', category: '烟花', level: 'C级',
+              name: name, unit: unit, category: Store.inferCategory(name), level: 'C级',
               pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice,
               price: 0, stock: qty, safetyStock: 0
             });

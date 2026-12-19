@@ -24,6 +24,13 @@
     if (c.indexOf('组合') >= 0) return '组合烟花';
     return '烟花';
   }
+  /* 根据产品名推断品类 */
+  function inferCategory(name) {
+    name = String(name || '');
+    if (/组合/.test(name)) return '组合烟花';
+    if (/炮|鞭|双响|大地红/.test(name)) return '爆竹';
+    return '烟花';
+  }
   var LEVELS = ['A级', 'B级', 'C级', 'D级'];
   var UNITS = ['箱', '挂', '包', '支', '捆', '盒', '组', '个', '件'];
 
@@ -237,6 +244,21 @@
 
   function reset() {
     db = buildSeed();
+    persist();
+    return db;
+  }
+
+  function resetEmpty() {
+    db = {
+      v: 2,
+      suppliers: [],
+      products: [],
+      inbound: [],
+      outbound: [],
+      settlements: [],
+      adjustments: [],
+      seq: { inbound: 1, outbound: 1, sku: 1015, settle: 1 }
+    };
     persist();
     return db;
   }
@@ -720,7 +742,9 @@
     LEVELS: LEVELS,
     UNITS: UNITS,
     normalizeCategory: normalizeCategory,
+    inferCategory: inferCategory,
     reset: reset,
+    resetEmpty: resetEmpty,
     today: today,
     // 产品 / 供应商
     listProducts: listProducts,
