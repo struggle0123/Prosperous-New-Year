@@ -105,18 +105,20 @@
         <div class="card-head"><h2>零售卖出</h2><span class="hint">卖出后库存自动扣回</span></div>
         <div class="card-body">
           <form id="sellForm" autocomplete="off">
-            <div class="field"><label>日期</label><input type="date" id="sellDate"></div>
+          <div class="field"><label>日期</label><input type="date" id="sellDate"></div>
             <div class="field"><label>产品<span class="req">*</span></label><select id="sellProduct"></select></div>
             <div class="form-grid">
               <div class="field"><label>数量<span class="req">*</span></label><input type="number" id="sellQty" step="any" min="0" placeholder="0"></div>
               <div class="field"><label>售价（元）</label><input type="number" id="sellPrice" step="0.01" min="0" value="0"></div>
             </div>
             <label class="check-line"><input type="checkbox" id="sellGift"> 赠送产品（赠品，不计金额，库存照扣）</label>
-            <div class="field"><label>备注</label><input id="sellNote" placeholder="选填"></div>
-            <p class="small muted" id="sellPreview">金额：—</p>
+            <button class="btn ghost" id="addSellItemBtn" type="button" style="width:100%">＋ 加入本次清单</button>
+            <div class="sell-cart" id="sellCart"></div>
+            <p class="small muted" id="sellPreview">合计：¥0.00</p>
+            <div class="field"><label>备注</label><input id="sellNote" placeholder="选填，整单备注"></div>
             <div class="form-actions mt16">
-              <button class="btn ghost" type="reset">重置</button>
-              <button class="btn primary" type="submit">确认卖出</button>
+              <button class="btn ghost" id="clearSellCartBtn" type="button">清空清单</button>
+              <button class="btn primary" id="confirmSellBtn" type="button">确认卖出</button>
             </div>
           </form>
         </div>
@@ -429,29 +431,47 @@
 
   /* ---------- 零售卖出 ---------- */
   $('sellDate').value = Store.today();
+  var sellCart = [];   /* [{productId, qty, price, gift}] */
+
+  function sellItemTotal(it) { return it.gift ? 0 : Math.round(it.qty * it.price * 100) / 100; }
+
+  function renderSellCart() {
+    var box = $('sellCart');
+    if (!sellCart.length) {
+      box.innerHTML = '<div class="sell-cart-empty">本次清单为空——选产品、填数量后点「加入本次清单」</div>';
+      $('sellPreview').textContent = '合计：¥0.00';
+      return;
+    }
+    var total = 0;
+    box.innerHTML = sellCart.map(function (it, i) {
+      var p = Store.getProduct(it.productId);
+      total += sellItemTotal(it);
+      return '<div class="sell-cart-item">' +
+        '<div class="sci-main">' +
+          '<div class="sci-name">' + esc(p ? p.name : '') + (it.gift ? ' <span class="gift-tag">赠品</span>' : '') + '</div>' +
+          '<div class="sci-sub">' + numFmt(it.qty) + ' ' + esc(p ? p.unit : '') + ' × ' + (it.gift ? '赠品' : money(it.price)) + '</div>' +
+        '</div>' +
+        '<div class="sci-amt">' + (it.gift ? '¥0.00' : money(it.qty * it.price)) + '</div>' +
+        '<button class="btn danger small" data-del-item="' + i + '" type="button">×</button>' +
+        '</div>';
+    }).join('');
+    $('sellPreview').textContent = '合计：' + money(total) + ' · 共 ' + sellCart.length + ' 项';
+  }
+
   function sellPreview() {
     var p = Store.getProduct($('sellProduct').value);
     var qty = Number($('sellQty').value) || 0;
-    var price = Number($('sellPrice').value) || 0;
-    var gift = $('sellGift').checked;
-    var el = $('sellPreview');
-    if (!p) { el.textContent = '金额：—'; el.style.color = ''; return; }
-    if (qty <= 0) { el.textContent = '当前库存：' + numFmt(p.stock) + ' ' + p.unit; el.style.color = ''; return; }
-    if (qty > Number(p.stock)) {
-      el.textContent = '库存不足：当前库存 ' + numFmt(p.stock) + ' ' + p.unit;
-      el.style.color = 'var(--red-deep)';
-      return;
-    }
-    el.textContent = (gift ? '赠品 · 金额 ¥0.00' : '金额：' + money(qty * price)) + ' · 卖出后库存：' + numFmt(p.stock) + ' → ' + numFmt(Number(p.stock) - qty) + ' ' + p.unit;
-    el.style.color = '';
+    var el = $('sellQty');
+    if (!p || qty <= 0) { el.style.borderColor = ''; return; }
+    el.style.borderColor = qty > Number(p.stock) ? 'var(--red-deep)' : '';
   }
+
   $('sellProduct').addEventListener('change', function () {
     var p = Store.getProduct(this.value);
     if (p && !$('sellGift').checked) $('sellPrice').value = p.price || 0;
     sellPreview();
   });
   $('sellQty').addEventListener('input', sellPreview);
-  $('sellPrice').addEventListener('input', sellPreview);
   $('sellGift').addEventListener('change', function () {
     $('sellPrice').disabled = this.checked;
     if (this.checked) {
@@ -460,34 +480,62 @@
       var p = Store.getProduct($('sellProduct').value);
       if (p) $('sellPrice').value = p.price || 0;
     }
-    sellPreview();
   });
-  $('sellForm').addEventListener('submit', function (e) {
-    e.preventDefault();
+
+  $('addSellItemBtn').addEventListener('click', function () {
+    var p = Store.getProduct($('sellProduct').value);
+    if (!p) { toast('请选择产品', 'err'); return; }
+    var qty = Number($('sellQty').value) || 0;
+    if (!(qty > 0)) { toast('请填写数量', 'err'); return; }
+    var gift = $('sellGift').checked;
+    var price = gift ? 0 : (Number($('sellPrice').value) || 0);
+    /* 已在清单里的同产品：累加数量，赠品状态/售价以本次为准 */
+    var exist = null;
+    for (var i = 0; i < sellCart.length; i++) if (sellCart[i].productId === p.id) { exist = sellCart[i]; break; }
+    if (exist) {
+      exist.qty += qty;
+      exist.gift = gift;
+      exist.price = price;
+    } else {
+      sellCart.push({ productId: p.id, qty: qty, price: price, gift: gift });
+    }
+    $('sellQty').value = '';
+    renderSellCart();
+    toast('已加入清单：' + p.name, 'ok');
+  });
+
+  $('sellCart').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-del-item]') : null;
+    if (!btn) return;
+    sellCart.splice(Number(btn.getAttribute('data-del-item')), 1);
+    renderSellCart();
+  });
+
+  $('clearSellCartBtn').addEventListener('click', function () {
+    sellCart = [];
+    renderSellCart();
+  });
+
+  $('confirmSellBtn').addEventListener('click', function () {
+    if (!sellCart.length) { toast('请先加入要卖出的产品', 'err'); return; }
     try {
-      var isGift = $('sellGift').checked;
-      var rec = Store.addSale({
+      var result = Store.addSales({
         date: $('sellDate').value || Store.today(),
-        productId: $('sellProduct').value,
-        qty: Number($('sellQty').value) || 0,
-        unitPrice: Number($('sellPrice').value) || 0,
-        isGift: isGift,
-        note: $('sellNote').value
+        note: $('sellNote').value,
+        items: sellCart.map(function (it) {
+          return { productId: it.productId, qty: it.qty, unitPrice: it.price, isGift: it.gift };
+        })
       });
-      toast((isGift ? '赠品出库 · ' : '卖出成功 · ') + rec.no + ' · 金额 ' + money(rec.amount), 'ok');
-      $('sellQty').value = '';
+      toast('卖出成功 · ' + result.settleNo + ' · ' + result.count + ' 项 · 合计 ' + money(result.total), 'ok');
+      sellCart = [];
       $('sellNote').value = '';
-      renderAll();
-      sellPreview();
-    } catch (err) { toast(err.message, 'err'); }
-  });
-  $('sellForm').addEventListener('reset', function () {
-    setTimeout(function () {
-      $('sellDate').value = Store.today();
       $('sellGift').checked = false;
       $('sellPrice').disabled = false;
-      sellPreview();
-    }, 0);
+      var p = Store.getProduct($('sellProduct').value);
+      if (p) $('sellPrice').value = p.price || 0;
+      renderAll();
+      renderSellCart();
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   function renderSales() {
@@ -607,6 +655,7 @@
     renderExpenses();
     buyPreview();
     sellPreview();
+    renderSellCart();
   }
 
   renderAll();

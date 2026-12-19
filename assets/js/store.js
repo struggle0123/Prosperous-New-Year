@@ -392,6 +392,65 @@
     return rec;
   }
 
+  /** 批量卖出：一次结算多个产品，共享结算单号 */
+  function addSales(data) {
+    var d = ensure();
+    var items = data.items || [];
+    if (!items.length) throw new Error('请先添加要卖出的产品');
+
+    /* 先按产品汇总数量并校验，避免超卖 */
+    var merged = {};
+    items.forEach(function (it) {
+      var id = it.productId;
+      if (!merged[id]) merged[id] = { productId: id, qty: 0, gift: false, unitPrice: it.unitPrice };
+      merged[id].qty += num(it.qty);
+      if (it.isGift) merged[id].gift = true;
+    });
+
+    var lines = [];
+    Object.keys(merged).forEach(function (id) {
+      var p = getProduct(id);
+      if (!p) throw new Error('产品不存在');
+      var it = merged[id];
+      if (!(it.qty > 0)) throw new Error(p.name + ' 数量无效');
+      if (it.qty > num(p.stock) + 1e-9) throw new Error(p.name + ' 库存不足：当前库存 ' + num(p.stock) + ' ' + (p.unit || ''));
+      var price = it.gift ? 0 : (it.unitPrice !== undefined && it.unitPrice !== '' ? round2(num(it.unitPrice)) : round2(num(p.price)));
+      lines.push({ p: p, qty: it.qty, gift: it.gift, price: price, amount: round2(it.qty * price) });
+    });
+
+    var date = data.date || today();
+    var settleNo = 'XS-' + pad(d.seq.settle++, 4);
+    var total = 0;
+    lines.forEach(function (it) {
+      total += it.amount;
+      var rec = {
+        id: uid('out'),
+        no: 'CK-' + pad(d.seq.outbound++, 4),
+        date: date,
+        productId: it.p.id,
+        productName: it.p.name,
+        sku: it.p.sku,
+        qty: it.qty,
+        unitPrice: it.price,
+        amount: it.amount,
+        isGift: it.gift,
+        recipient: '',
+        purpose: '',
+        payMethod: '',
+        settleNo: settleNo,
+        operator: '管理员',
+        note: String(data.note || '').trim(),
+        createdAt: Date.now()
+      };
+      d.outbound.push(rec);
+      it.p.stock = num(it.p.stock) - it.qty;
+      it.p.lastOutboundAt = date;
+      it.p.updatedAt = Date.now();
+    });
+    persist();
+    return { settleNo: settleNo, total: round2(total), count: lines.length };
+  }
+
   function undoSale(recordId) {
     var d = ensure();
     var idx = -1;
@@ -473,6 +532,7 @@
     // 零售卖出
     listSales: listSales,
     addSale: addSale,
+    addSales: addSales,
     undoSale: undoSale,
     // 其他开支
     listExpenses: listExpenses,
