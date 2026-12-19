@@ -103,6 +103,27 @@
     [ '2026-12-04', 'p3', 1, 28, '' ]
   ];
 
+/* [日期, 类别, 金额, 备注] —— 来自《汇总进货清单》汇总表 */
+  var SEED_FINANCE = [
+    [ '2026-10-01', '油费', 392, '油费392' ],
+    [ '2026-10-01', '鞭炮', 1760, '鞭炮 1760' ],
+    [ '2026-10-01', '吃饭', 145, '吃饭145' ],
+    [ '2026-10-02', '鞭炮', 2378, '鞭炮2470-92' ],
+    [ '2026-10-02', '鞭炮', 100, '80鞭炮 100' ],
+    [ '2026-10-02', '吃饭', 56, '吃饭56' ],
+    [ '2026-10-02', '油费', 200, '油费200' ],
+    [ '2026-12-04', '油费', 269, '油费' ],
+    [ '2026-12-04', '高速费', 42.55, '高速费' ],
+    [ '2026-12-04', '鞭炮', 3230, '鞭炮' ],
+    [ '2026-12-04', '高速费', 51, '高速费' ],
+    [ '2026-12-04', '双响', 210, '双响' ]
+  ];
+
+  /* [日期, 项目, 数量, 单价, 备注] —— 汇总表收入记为零售收入 */
+  var SEED_SALES = [
+    [ '2026-10-04', '鞭炮', 1, 360, '' ]
+  ];
+
   function buildSeed() {
     var db = {
       v: 2,
@@ -136,6 +157,42 @@
       if (!p.lastInboundAt || r[0] > p.lastInboundAt) p.lastInboundAt = r[0];
       db.inbound.push(rec);
     });
+
+    SEED_FINANCE.forEach(function (r) {
+      db.finance.push({
+        id: uid('fin'),
+        date: r[0],
+        type: '支出',
+        category: r[1],
+        amount: round2(r[2]),
+        note: r[3] || '',
+        operator: '管理员',
+        createdAt: Date.now()
+      });
+    });
+
+    SEED_SALES.forEach(function (r) {
+      db.outbound.push({
+        id: uid('out'),
+        no: 'CK-' + pad(db.seq.outbound++, 4),
+        date: r[0],
+        productId: '',
+        productName: r[1],
+        sku: '',
+        qty: r[2],
+        unitPrice: r[3],
+        amount: round2(r[2] * r[3]),
+        isGift: false,
+        recipient: '',
+        purpose: '',
+        payMethod: '',
+        settleNo: '',
+        operator: '管理员',
+        note: r[4] || '',
+        createdAt: Date.now()
+      });
+    });
+
     return db;
   }
 
