@@ -133,6 +133,7 @@
       inbound: [],
       outbound: [],
       settlements: [],
+      finance: [],
       adjustments: [],
       seq: { inbound: 1, outbound: 1, sku: 1015, settle: 1 }
     };
@@ -215,6 +216,7 @@
         var d = JSON.parse(raw);
         if (d && d.v === 2 && Array.isArray(d.products)) {
           if (!Array.isArray(d.settlements)) d.settlements = [];
+          if (!Array.isArray(d.finance)) d.finance = [];
           /* 兼容旧数据：补齐 每件几个 / 每个采购价 */
           d.products.forEach(function (p) {
             if (!(num(p.pcsPerCase) > 0)) p.pcsPerCase = 1;
@@ -256,6 +258,7 @@
       inbound: [],
       outbound: [],
       settlements: [],
+      finance: [],
       adjustments: [],
       seq: { inbound: 1, outbound: 1, sku: 1015, settle: 1 }
     };
@@ -609,6 +612,51 @@
   function listOutbound() { return ensure().outbound.slice(); }
   function listSettlements() { return (ensure().settlements || []).slice(); }
 
+  /* ---------------- 收支明细 ---------------- */
+  var FINANCE_TYPES = ['支出', '收入'];
+  var FINANCE_CATEGORIES = ['进货', '鞭炮', '油费', '高速费', '吃饭', '零售收入', '其他'];
+
+  function listFinance() { return (ensure().finance || []).slice(); }
+
+  function addFinance(data) {
+    var d = ensure();
+    if (!Array.isArray(d.finance)) d.finance = [];
+    var type = FINANCE_TYPES.indexOf(data.type) >= 0 ? data.type : '支出';
+    var amount = round2(num(data.amount));
+    if (!amount) throw new Error('请填写金额');
+    var rec = {
+      id: uid('fin'),
+      date: data.date || today(),
+      type: type,
+      category: String(data.category || '其他').trim() || '其他',
+      amount: amount,
+      note: String(data.note || '').trim(),
+      operator: String(data.operator || '').trim() || '管理员',
+      createdAt: Date.now()
+    };
+    d.finance.push(rec);
+    persist();
+    return rec;
+  }
+
+  function deleteFinance(id) {
+    var d = ensure();
+    var idx = -1;
+    for (var i = 0; i < d.finance.length; i++) if (d.finance[i].id === id) { idx = i; break; }
+    if (idx < 0) throw new Error('记录不存在');
+    d.finance.splice(idx, 1);
+    persist();
+  }
+
+  function financeSummary() {
+    var d = ensure();
+    var income = 0, expense = 0;
+    (d.finance || []).forEach(function (r) {
+      if (r.type === '收入') income += num(r.amount); else expense += num(r.amount);
+    });
+    return { income: round2(income), expense: round2(expense), balance: round2(income - expense) };
+  }
+
   /* ---------------- 汇总 / 统计 ---------------- */
   function summary() {
     var d = ensure();
@@ -762,6 +810,12 @@
     listInbound: listInbound,
     listOutbound: listOutbound,
     listSettlements: listSettlements,
+    listFinance: listFinance,
+    addFinance: addFinance,
+    deleteFinance: deleteFinance,
+    financeSummary: financeSummary,
+    FINANCE_TYPES: FINANCE_TYPES,
+    FINANCE_CATEGORIES: FINANCE_CATEGORIES,
     addInbound: addInbound,
     undoInbound: undoInbound,
     addOutbound: addOutbound,

@@ -198,7 +198,7 @@ table.ledger .btn-row{flex-wrap:nowrap;}
 .split .sticky{position:sticky;top:80px;}
 
 /* ---------- 快捷入口 ---------- */
-.quick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
+.quick-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;}
 .quick-tile{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);text-decoration:none;box-shadow:3px 3px 0 rgba(29,26,22,.06);}
 .quick-tile:hover{text-decoration:none;background:#fffdf7;transform:translate(-1px,-1px);box-shadow:5px 5px 0 rgba(29,26,22,.09);}
 .quick-tile .q-k{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--red);}

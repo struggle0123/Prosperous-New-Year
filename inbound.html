@@ -329,10 +329,11 @@ if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100)
             if (unitIn) upd.unit = unitIn;
             Store.updateProduct(hit.id, upd);
           }
+          var noteIn = n['备注'] || '';
           Store.addInbound({
             date: normDate(n['日期'] || n['入库日期'] || n['进货日期']) || Store.today(),
             productId: hit.id, qty: qty, unitPrice: casePrice,
-            operator: '管理员', note: 'Excel导入'
+            operator: '管理员', note: noteIn ? noteIn : 'Excel导入'
           });
           imported++;
         });

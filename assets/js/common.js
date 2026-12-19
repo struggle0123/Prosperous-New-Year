@@ -12,6 +12,7 @@
     { key: 'outbound', href: 'outbound.html', label: '产品出库' },
     { key: 'checkout', href: 'checkout.html', label: '出库结算' },
     { key: 'inventory', href: 'inventory.html', label: '库存管理' },
+    { key: 'finance', href: 'finance.html', label: '收支明细' },
     { key: 'suppliers', href: 'suppliers.html', label: '供应商' },
     { key: 'stats', href: 'stats.html', label: '统计报表' }
   ];
@@ -68,7 +69,7 @@
     if (!el) return;
     el.innerHTML =
       '<div class="footer-in">' +
-        '<span>恭喜发财 · 烟花进销存管理平台 — 进货入库 / 产品出库 / 出库结算 / 库存管理 / 供应商 / 统计报表</span>' +
+        '<span>恭喜发财 · 烟花进销存管理平台 — 进货入库 / 产品出库 / 出库结算 / 库存管理 / 收支明细 / 供应商 / 统计报表</span>' +
         '<span class="mono">DATA · localStorage</span>' +
       '</div>';
   }

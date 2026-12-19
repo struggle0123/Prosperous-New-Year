@@ -78,6 +78,8 @@
         <h2>出库记录</h2>
         <div class="btn-row">
           <input class="search" id="outSearch" placeholder="搜索 单号 / 产品 / 客户" style="width:210px">
+          <button class="btn ghost small" id="outTplBtn" type="button">下载模板</button>
+          <button class="btn ghost small" id="outImportBtn" type="button">↑ 导入 Excel</button>
           <button class="btn ghost small" id="outExport" type="button">↓ 导出 Excel</button>
         </div>
       </div>
@@ -101,6 +103,7 @@
 </main>
 
 <footer class="site-footer" id="site-footer"></footer>
+<input type="file" id="outImportFile" accept=".xlsx,.xls,.csv" class="hidden">
 
 <script src="assets/js/store.js"></script>
 <script src="assets/js/common.js"></script>
@@ -275,6 +278,85 @@
   });
 
   outSearch.addEventListener('input', renderRecords);
+
+  /* ---------- 出库导入 ---------- */
+  document.getElementById('outTplBtn').addEventListener('click', function () {
+    if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
+    var rows = [{ '日期': Store.today(), '烟花名称': '（示例）大地红鞭炮 2000响', '数量': 2, '客户': '示例客户', '用途': '零售', '单价': 45, '备注': '示例行，导入前请删除' }];
+    var ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [12, 26, 8, 16, 12, 10, 20].map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '出库模板');
+    XLSX.writeFile(wb, '出库导入模板.xlsx');
+    UI.toast('已下载 出库导入模板.xlsx', 'ok');
+  });
+
+  var outImportFile = document.getElementById('outImportFile');
+  document.getElementById('outImportBtn').addEventListener('click', function () { outImportFile.click(); });
+
+  outImportFile.addEventListener('change', function () {
+    var f = outImportFile.files && outImportFile.files[0];
+    if (!f) return;
+    if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); outImportFile.value = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var imported = 0, skipped = 0;
+      try {
+        var wb;
+        if (/\.csv$/i.test(f.name)) {
+          var bytes = new Uint8Array(ev.target.result);
+          var text = new TextDecoder('utf-8').decode(bytes);
+          if (text.indexOf('\uFFFD') >= 0) { try { text = new TextDecoder('gbk').decode(bytes); } catch (e2) {} }
+          text = text.replace(/^\uFEFF/, '');
+          wb = XLSX.read(text, { type: 'string' });
+        } else {
+          wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        }
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        var raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        function normDate(s) {
+          s = String(s || '').trim().replace(/[年月.\/]/g, '-').replace(/日$/, '');
+          var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+          return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+        }
+
+        raw.forEach(function (r) {
+          var n = {};
+          Object.keys(r).forEach(function (k) { n[String(k).trim().toLowerCase()] = String(r[k]).trim(); });
+          var name = n['烟花名称'] || n['产品名称'] || n['名称'] || '';
+          var qty = Number(n['数量'] || 0) || 0;
+          if (!name || !(qty > 0)) { skipped++; return; }
+          var all = Store.listProducts();
+          var hit = null;
+          for (var i = 0; i < all.length; i++) if (String(all[i].name).trim() === name) { hit = all[i]; break; }
+          if (!hit) { skipped++; return; }
+          try {
+            Store.addOutbound({
+              date: normDate(n['日期']) || Store.today(),
+              productId: hit.id,
+              qty: qty,
+              unitPrice: n['单价'] !== undefined && n['单价'] !== '' ? Number(n['单价']) : hit.price,
+              recipient: n['客户'] || '',
+              purpose: n['用途'] || '',
+              note: n['备注'] || '',
+              operator: '管理员'
+            });
+            imported++;
+          } catch (e2) { skipped++; }
+        });
+        UI.toast('导入完成：出库 ' + imported + ' 条' + (skipped ? '，跳过 ' + skipped + ' 行' : ''), 'ok');
+        fillProductSelect();
+        renderRecords();
+        updatePreview();
+      } catch (err) {
+        UI.toast('导入失败：' + err.message, 'err');
+      }
+      outImportFile.value = '';
+    };
+    reader.onerror = function () { UI.toast('读取文件失败', 'err'); outImportFile.value = ''; };
+    reader.readAsArrayBuffer(f);
+  });
 
   /* ---------- 导出 ---------- */
   document.getElementById('outExport').addEventListener('click', function () {
