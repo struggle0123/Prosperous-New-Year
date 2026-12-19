@@ -259,9 +259,9 @@
   /* ---------- 入库批量导入 ---------- */
   document.getElementById('inTplBtn').addEventListener('click', function () {
     if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
-    var rows = [{ '烟花名称': '（示例）大地红鞭炮 2000响', '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27, '单位': '件' }];
+    var rows = [{ '烟花名称': '（示例）大地红鞭炮 2000响', '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27, '单位': '件', '日期': Store.today() }];
     var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [26, 8, 10, 10, 10, 8].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [26, 8, 10, 10, 10, 8, 12].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '入库导入模板');
     XLSX.writeFile(wb, '入库导入模板.xlsx');
@@ -291,6 +291,12 @@
         }
         var ws = wb.Sheets[wb.SheetNames[0]];
         var raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        function normDate(s) {
+          s = String(s || '').trim().replace(/[年月.\/]/g, '-').replace(/日$/, '');
+          var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+          return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+        }
 
         raw.forEach(function (r) {
           var n = {};
@@ -324,7 +330,8 @@ if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100)
             Store.updateProduct(hit.id, upd);
           }
           Store.addInbound({
-            date: Store.today(), productId: hit.id, qty: qty, unitPrice: casePrice,
+            date: normDate(n['日期'] || n['入库日期'] || n['进货日期']) || Store.today(),
+            productId: hit.id, qty: qty, unitPrice: casePrice,
             operator: '管理员', note: 'Excel导入'
           });
           imported++;
