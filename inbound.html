@@ -311,8 +311,10 @@
           var piecePrice = Number(n['每个单价'] || 0) || 0;
           if (!casePrice && piecePrice > 0) casePrice = Math.round(piecePrice * pcs * 100) / 100;
 if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100) / 100;
-          var unitIn = n['单位'] || '';
+var unitIn = n['单位'] || '';
           var unit = unitIn || (pcs > 1 ? '件' : '个');
+          /* 口径：单位为「个」时，入库数量 = 件数 × 每件几个；其他单位（件/包/盒）按件数 */
+          var addQty = (unit === '个') ? qty * pcs : qty;
 
           var all = Store.listProducts();
           var hit = null;
@@ -332,7 +334,7 @@ if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100)
           var noteIn = n['备注'] || '';
           Store.addInbound({
             date: normDate(n['日期'] || n['入库日期'] || n['进货日期']) || Store.today(),
-            productId: hit.id, qty: qty, unitPrice: casePrice,
+            productId: hit.id, qty: addQty, unitPrice: casePrice,
             operator: '管理员', note: noteIn ? noteIn : 'Excel导入'
           });
           imported++;
