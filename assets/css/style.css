@@ -338,3 +338,14 @@ dialog.dlg::backdrop{background:rgba(27,24,20,.55);}
   #toast-wrap{bottom:calc(20px + env(safe-area-inset-bottom));}
   .footer-in{padding:14px;font-size:11px;}
 }
+/* ---------- 流水明细：订单流水（多产品合并行） ---------- */
+.flow-order summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:1px;}
+.flow-order summary::-webkit-details-marker{display:none;}
+.flow-order summary::after{content:"展开明细 ▾";font-size:11px;color:var(--muted);}
+.flow-order[open] summary::after{content:"收起 ▴";}
+.flow-order summary .flow-no{font-weight:700;}
+.flow-items{margin-top:6px;display:flex;flex-direction:column;}
+.flow-item{display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;border-top:1px dashed var(--line-soft);}
+.flow-item .fi-name{font-weight:600;white-space:nowrap;}
+.flow-item .fi-detail{color:var(--muted);flex:1;min-width:0;font-family:var(--mono);}
+.flow-item .btn{padding:3px 8px;font-size:11px;}

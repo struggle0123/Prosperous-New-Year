@@ -653,26 +653,67 @@
     });
     var total = 0;
     list.forEach(function (r) { total += Number(r.amount) || 0; });
+
+    /* 按结算单分组：一次「加入本次清单」的多条记录 → 一条订单流水 */
+    var groups = [], gmap = {};
+    list.forEach(function (r) {
+      var key = r.settleNo ? ('S:' + r.settleNo) : ('R:' + r.id);
+      if (!gmap[key]) { gmap[key] = { settleNo: r.settleNo || '', rows: [] }; groups.push(gmap[key]); }
+      gmap[key].rows.push(r);
+    });
+
     var tbody = $('sellTbody');
     if (!list.length) {
       tbody.innerHTML = '<tr><td colspan="7"><div class="empty">暂无卖出记录</div></td></tr>';
     } else {
-      tbody.innerHTML = list.map(function (r) {
-        var p = Store.getProduct(r.productId);
-        var unit = p ? p.unit : '';
+      tbody.innerHTML = groups.map(function (g) {
+        var rows = g.rows;
+        if (!g.settleNo) {
+          /* 未走结算单的单独记录：照旧逐条显示 */
+          var r = rows[0];
+          var p = Store.getProduct(r.productId);
+          var unit = p ? p.unit : '';
+          return '<tr>' +
+            '<td class="mono">' + esc(r.date) + '</td>' +
+            '<td><span class="strong">' + esc(r.productName) + '</span>' + (r.isGift ? ' <span class="gift-tag">赠品</span>' : '') + '</td>' +
+            '<td class="num">' + numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
+            '<td class="num">' + (r.isGift ? '—' : money(r.unitPrice)) + '</td>' +
+            '<td class="num strong">' + money(r.amount) + '</td>' +
+            '<td class="sub">' + esc(r.note || '—') + '</td>' +
+            '<td><button class="btn danger small" data-undo-sell="' + esc(r.id) + '" type="button">撤销</button></td>' +
+            '</tr>';
+        }
+        /* 订单流水：一行汇总，展开可看明细并逐条撤销 */
+        var sum = 0;
+        rows.forEach(function (x) { sum += Number(x.amount) || 0; });
+        var itemsHtml = rows.map(function (x) {
+          var p2 = Store.getProduct(x.productId);
+          var unit2 = p2 ? p2.unit : '';
+          return '<div class="flow-item">' +
+            '<span class="fi-name">' + esc(x.productName) + (x.isGift ? ' <span class="gift-tag">赠品</span>' : '') + '</span>' +
+            '<span class="fi-detail">' + numFmt(x.qty) + ' ' + esc(unit2) + ' × ' + (x.isGift ? '赠品' : money(x.unitPrice)) + ' = ' + money(x.amount) + '</span>' +
+            '<button class="btn danger small" data-undo-sell="' + esc(x.id) + '" type="button">撤销</button>' +
+            '</div>';
+        }).join('');
         return '<tr>' +
-          '<td class="mono">' + esc(r.date) + '</td>' +
-          '<td><span class="strong">' + esc(r.productName) + '</span>' + (r.isGift ? ' <span class="gift-tag">赠品</span>' : '') + '</td>' +
-          '<td class="num">' + numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
-          '<td class="num">' + (r.isGift ? '—' : money(r.unitPrice)) + '</td>' +
-          '<td class="num strong">' + money(r.amount) + '</td>' +
-          '<td class="sub">' + esc(r.note || '—') + '</td>' +
-          '<td><button class="btn danger small" data-undo-sell="' + esc(r.id) + '" type="button">撤销</button></td>' +
+          '<td class="mono">' + esc(rows[0].date) + '</td>' +
+          '<td>' +
+            '<details class="flow-order">' +
+              '<summary><span class="flow-no mono">' + esc(g.settleNo) + '</span>' +
+                '<span class="sub">订单 · ' + rows.length + ' 项（点开可看明细）</span></summary>' +
+              '<div class="flow-items">' + itemsHtml + '</div>' +
+            '</details>' +
+          '</td>' +
+          '<td class="num">' + rows.length + ' 项</td>' +
+          '<td class="num">—</td>' +
+          '<td class="num strong">' + money(sum) + '</td>' +
+          '<td class="sub">' + esc(rows[0].note || '—') + '</td>' +
+          '<td></td>' +
           '</tr>';
       }).join('');
     }
-        var statEl = document.querySelector('#panel-sell .stl-flow-stat');
-    if (statEl) statEl.textContent = '共 ' + list.length + ' 条 · 合计 ' + money(total);
+    var statEl = document.querySelector('#panel-sell .stl-flow-stat');
+    if (statEl) statEl.textContent = '共 ' + groups.length + ' 笔 · 合计 ' + money(total);
   }
 
   function renderSettlements() {
