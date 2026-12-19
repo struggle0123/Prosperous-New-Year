@@ -37,14 +37,14 @@
   </section>
 
   <nav class="tabbar" id="tabbar">
-    <button type="button" class="tab-btn active" data-tab="stock">库存</button>
+    <button type="button" class="tab-btn active" data-tab="sell">零售卖出</button>
+    <button type="button" class="tab-btn" data-tab="stock">库存</button>
     <button type="button" class="tab-btn" data-tab="buy">采买</button>
-    <button type="button" class="tab-btn" data-tab="sell">零售卖出</button>
     <button type="button" class="tab-btn" data-tab="expense">其他开支</button>
   </nav>
 
   <!-- ========== 库存 ========== -->
-  <section class="tab-panel" id="panel-stock">
+  <section class="tab-panel hidden" id="panel-stock">
     <div class="toolbar">
       <div class="grow"><input class="search" id="stockSearch" placeholder="搜索产品名称…"></div>
       <button class="btn primary" id="addProductBtn" type="button">＋ 新增产品</button>
@@ -105,7 +105,7 @@
   </section>
 
   <!-- ========== 零售卖出 ========== -->
-  <section class="tab-panel hidden" id="panel-sell">
+  <section class="tab-panel" id="panel-sell">
     <div class="split">
       <div class="card sticky">
         <div class="card-head"><h2>零售卖出</h2><span class="hint">卖出后库存自动扣回</span></div>
@@ -254,7 +254,7 @@
   })();
 
   /* ---------- 标签切换 ---------- */
-  var currentTab = 'stock';
+  var currentTab = 'sell';
   $('tabbar').addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-tab]') : null;
     if (!btn) return;
@@ -774,7 +774,10 @@
   /* ---------- 恢复 / 清空 ---------- */
   $('resetLink').addEventListener('click', function (e) {
     e.preventDefault();
-    if (confirm('确定恢复为默认数据吗？将覆盖当前浏览器里的数据。')) {
+    var pwd = prompt('请输入密码后才能恢复默认数据：');
+    if (pwd === null) return;
+    if (pwd !== '2026') { toast('密码错误，已取消', 'err'); return; }
+    if (confirm('密码正确。确定恢复为默认数据吗？将覆盖当前浏览器里的数据。')) {
       Store.reset();
       toast('已恢复默认数据', 'ok');
       renderAll();
