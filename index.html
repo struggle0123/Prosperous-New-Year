@@ -3,204 +3,594 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>总览 · 恭喜发财</title>
+<title>恭喜发财 · 烟花进销存</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-<header class="topbar" id="site-header"></header>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="index.html">
+      <span class="brand-seal">财</span>
+      <span><span class="brand-name">恭喜发财</span><span class="brand-en">FIREWORKS INVENTORY</span></span>
+    </a>
+    <span class="topbar-side">烟花进销存 · 简易版</span>
+  </div>
+</header>
 
 <main class="container">
   <div class="page-head">
     <div>
-      <div class="eyebrow">Overview · 经营总览</div>
-      <h1>经营总览</h1>
-      <p class="page-desc">一屏掌握烟花库存、销售与预警动态。数据保存在当前浏览器中，随用随记。</p>
+      <div class="eyebrow">恭喜发财 · 烟花进销存</div>
+      <h1>我的小账本</h1>
+      <p class="page-desc">采买结算、零售卖出、库存自动扣回、其他开支，一页搞定。</p>
     </div>
-    <div class="head-aside">
-      <span class="date-chip" data-today></span>
-      <a class="btn primary" href="inbound.html">＋ 进货入库</a>
-      <a class="btn" href="checkout.html">出库结算</a>
-    </div>
+    <span class="date-chip" id="todayChip"></span>
   </div>
 
-  <section class="kpi-row c5" id="kpiRow"></section>
-
-  <section class="grid-2">
-    <div class="card">
-      <div class="card-head"><h2>近 14 天销售与采购</h2><span class="hint">按金额 · 每日统计</span></div>
-      <div class="card-body"><div class="chart-box"><canvas id="trendChart"></canvas></div></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h2>分类库存占比</h2><span class="hint">按库存成本</span></div>
-      <div class="card-body"><div class="chart-box"><canvas id="catChart"></canvas></div></div>
-    </div>
+  <section class="kpi-row c5">
+    <div class="kpi"><div class="kpi-label">库存总量</div><div class="kpi-value" id="kpiStock">0</div><div class="kpi-sub">当前库存合计</div></div>
+    <div class="kpi k-green"><div class="kpi-label">库存成本</div><div class="kpi-value" id="kpiStockCost">¥0.00</div><div class="kpi-sub">按采购价估算</div></div>
+    <div class="kpi"><div class="kpi-label">采买支出</div><div class="kpi-value" id="kpiPurchase">¥0.00</div><div class="kpi-sub">累计采买金额</div></div>
+    <div class="kpi k-amber"><div class="kpi-label">零售收入</div><div class="kpi-value" id="kpiSale">¥0.00</div><div class="kpi-sub">累计卖出金额</div></div>
+    <div class="kpi k-red"><div class="kpi-label">其他开支</div><div class="kpi-value" id="kpiExpense">¥0.00</div><div class="kpi-sub">油费、吃饭等</div></div>
   </section>
 
-  <section class="grid-2">
-    <div class="card">
-      <div class="card-head"><h2>库存预警</h2><span class="hint" id="alertCount"></span></div>
-      <div class="card-body">
-        <div id="alertList"></div>
-        <div class="mt16" style="text-align:right"><a class="btn ghost small" href="inventory.html">查看全部库存 →</a></div>
+  <nav class="tabbar" id="tabbar">
+    <button type="button" class="tab-btn active" data-tab="stock">库存</button>
+    <button type="button" class="tab-btn" data-tab="buy">采买</button>
+    <button type="button" class="tab-btn" data-tab="sell">零售卖出</button>
+    <button type="button" class="tab-btn" data-tab="expense">其他开支</button>
+  </nav>
+
+  <!-- ========== 库存 ========== -->
+  <section class="tab-panel" id="panel-stock">
+    <div class="toolbar">
+      <div class="grow"><input class="search" id="stockSearch" placeholder="搜索产品名称…"></div>
+      <button class="btn primary" id="addProductBtn" type="button">＋ 新增产品</button>
+    </div>
+    <div class="table-wrap">
+      <table class="ledger">
+        <thead>
+          <tr><th>产品名称</th><th class="num">库存</th><th class="num">采购价</th><th class="num">零售价</th><th></th></tr>
+        </thead>
+        <tbody id="stockTbody"></tbody>
+      </table>
+    </div>
+    <p class="stat-line mt8" id="stockStat"></p>
+  </section>
+
+  <!-- ========== 采买 ========== -->
+  <section class="tab-panel hidden" id="panel-buy">
+    <div class="split">
+      <div class="card sticky">
+        <div class="card-head"><h2>采买结算</h2><span class="hint">录入一笔采买</span></div>
+        <div class="card-body">
+          <form id="buyForm" autocomplete="off">
+            <div class="field"><label>日期</label><input type="date" id="buyDate"></div>
+            <div class="field"><label>产品<span class="req">*</span></label><select id="buyProduct"></select></div>
+            <div class="form-grid">
+              <div class="field"><label>数量<span class="req">*</span></label><input type="number" id="buyQty" step="any" min="0" placeholder="0"></div>
+              <div class="field"><label>单价（元）</label><input type="number" id="buyPrice" step="0.01" min="0" value="0"></div>
+            </div>
+            <div class="field"><label>备注</label><input id="buyNote" placeholder="选填"></div>
+            <p class="small muted" id="buyPreview">金额：—</p>
+            <div class="form-actions mt16">
+              <button class="btn ghost" type="reset">重置</button>
+              <button class="btn primary" type="submit">确认采买</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>采买记录</h2><span class="hint" id="buyCount"></span></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="ledger">
+              <thead>
+                <tr><th>日期</th><th>产品</th><th class="num">数量</th><th class="num">单价</th><th class="num">金额</th><th>备注</th><th></th></tr>
+              </thead>
+              <tbody id="buyTbody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-head"><h2>最近动态</h2><span class="hint">最近 8 条出入库记录</span></div>
-      <div class="card-body"><div id="feedList"></div></div>
+  </section>
+
+  <!-- ========== 零售卖出 ========== -->
+  <section class="tab-panel hidden" id="panel-sell">
+    <div class="split">
+      <div class="card sticky">
+        <div class="card-head"><h2>零售卖出</h2><span class="hint">卖出后库存自动扣回</span></div>
+        <div class="card-body">
+          <form id="sellForm" autocomplete="off">
+            <div class="field"><label>日期</label><input type="date" id="sellDate"></div>
+            <div class="field"><label>产品<span class="req">*</span></label><select id="sellProduct"></select></div>
+            <div class="form-grid">
+              <div class="field"><label>数量<span class="req">*</span></label><input type="number" id="sellQty" step="any" min="0" placeholder="0"></div>
+              <div class="field"><label>售价（元）</label><input type="number" id="sellPrice" step="0.01" min="0" value="0"></div>
+            </div>
+            <div class="field"><label>备注</label><input id="sellNote" placeholder="选填"></div>
+            <p class="small muted" id="sellPreview">金额：—</p>
+            <div class="form-actions mt16">
+              <button class="btn ghost" type="reset">重置</button>
+              <button class="btn primary" type="submit">确认卖出</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>卖出记录</h2><span class="hint" id="sellCount"></span></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="ledger">
+              <thead>
+                <tr><th>日期</th><th>产品</th><th class="num">数量</th><th class="num">单价</th><th class="num">金额</th><th>备注</th><th></th></tr>
+              </thead>
+              <tbody id="sellTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="card">
-    <div class="card-head"><h2>快捷入口</h2><span class="hint">核心模块</span></div>
-    <div class="card-body">
-      <div class="quick-grid">
-        <a class="quick-tile" href="products.html">
-          <span class="q-k">MODULE 01</span>
-          <span class="q-t">产品预览</span>
-          <span class="q-d">浏览烟花产品档案与实时库存</span>
-        </a>
-        <a class="quick-tile" href="inbound.html">
-          <span class="q-k">MODULE 02</span>
-          <span class="q-t">进货入库</span>
-          <span class="q-d">登记进货到货，自动累加库存</span>
-        </a>
-        <a class="quick-tile" href="outbound.html">
-          <span class="q-k">MODULE 03</span>
-          <span class="q-t">产品出库</span>
-          <span class="q-d">登记单项出库，自动扣减库存</span>
-        </a>
-        <a class="quick-tile" href="checkout.html">
-          <span class="q-k">MODULE 04</span>
-          <span class="q-t">出库结算</span>
-          <span class="q-d">手机端快速开单：选品 → 结算 → 小票</span>
-        </a>
-        <a class="quick-tile" href="inventory.html">
-          <span class="q-k">MODULE 05</span>
-          <span class="q-t">库存管理</span>
-          <span class="q-d">库存台账、预警清单与盘点调整</span>
-        </a>
-        <a class="quick-tile" href="finance.html">
-          <span class="q-k">MODULE 06</span>
-          <span class="q-t">收支明细</span>
-          <span class="q-d">油费、高速费、鞭炮采购与零售收入</span>
-        </a>
+  <!-- ========== 其他开支 ========== -->
+  <section class="tab-panel hidden" id="panel-expense">
+    <div class="split">
+      <div class="card sticky">
+        <div class="card-head"><h2>其他开支</h2><span class="hint">记一笔开支</span></div>
+        <div class="card-body">
+          <form id="expForm" autocomplete="off">
+            <div class="field"><label>日期</label><input type="date" id="expDate"></div>
+            <div class="field">
+              <label>类别</label>
+              <input id="expCategory" list="expCats" placeholder="如：油费 / 吃饭 / 高速费">
+              <datalist id="expCats">
+                <option value="油费"></option>
+                <option value="吃饭"></option>
+                <option value="高速费"></option>
+                <option value="水费"></option>
+                <option value="其他"></option>
+              </datalist>
+            </div>
+            <div class="field"><label>金额（元）<span class="req">*</span></label><input type="number" id="expAmount" step="0.01" min="0" placeholder="0.00"></div>
+            <div class="field"><label>备注</label><input id="expNote" placeholder="选填"></div>
+            <div class="form-actions mt16">
+              <button class="btn ghost" type="reset">重置</button>
+              <button class="btn primary" type="submit">保存开支</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>开支记录</h2><span class="hint" id="expCount"></span></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="ledger">
+              <thead>
+                <tr><th>日期</th><th>类别</th><th class="num">金额</th><th>备注</th><th></th></tr>
+              </thead>
+              <tbody id="expTbody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
   <p class="small muted mt16" style="text-align:center">
-    数据保存在当前浏览器（localStorage） · <a href="#" id="resetLink">恢复演示数据</a> · <a href="#" id="resetEmptyLink">清空为空库</a>
+    数据保存在当前浏览器（localStorage） · <a href="#" id="resetLink">恢复默认数据</a> · <a href="#" id="resetEmptyLink">清空为空库</a>
   </p>
 </main>
 
-<footer class="site-footer" id="site-footer"></footer>
+<footer class="site-footer">
+  <div class="footer-in">
+    <span>恭喜发财 · 烟花进销存（简易版）</span>
+    <span class="mono">DATA · localStorage</span>
+  </div>
+</footer>
+
+<!-- 新增 / 编辑产品 -->
+<dialog class="dlg" id="prodDlg">
+  <div class="dlg-head">
+    <h3 id="prodDlgTitle">新增产品</h3>
+    <button class="dlg-close" data-close type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="dlg-body">
+    <div class="form-grid">
+      <div class="field full"><label>产品名称<span class="req">*</span></label><input id="pfName" placeholder="如：金玉满堂"></div>
+      <div class="field"><label>单位</label><input id="pfUnit" value="个" placeholder="个 / 件 / 盒 / 包"></div>
+      <div class="field"><label>库存</label><input id="pfStock" type="number" step="any" min="0" value="0"></div>
+      <div class="field"><label>采购价（元）</label><input id="pfCost" type="number" step="0.01" min="0" value="0"></div>
+      <div class="field"><label>零售价（元）</label><input id="pfPrice" type="number" step="0.01" min="0" value="0"></div>
+      <div class="field full"><label>备注</label><input id="pfNote"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn danger left hidden" id="pfDeleteBtn" type="button">删除产品</button>
+    <button class="btn ghost" data-close type="button">取消</button>
+    <button class="btn primary" id="pfSaveBtn" type="button">保存</button>
+  </div>
+</dialog>
 
 <script src="assets/js/store.js"></script>
-<script src="assets/js/common.js"></script>
-<script src="assets/js/charts.js"></script>
 <script>
 (function () {
-  UI.header('index');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var money = function (n) { return '¥' + (Number(n) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var numFmt = function (n) { return (Number(n) || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 }); };
+  var $ = function (id) { return document.getElementById(id); };
 
-  function kpi(label, value, sub, cls) {
-    return '<div class="kpi ' + (cls || '') + '">' +
-      '<div class="kpi-label">' + label + '</div>' +
-      '<div class="kpi-value">' + value + '</div>' +
-      '<div class="kpi-sub">' + sub + '</div>' +
-      '</div>';
+  function toast(msg, type) {
+    var wrap = $('toast-wrap');
+    if (!wrap) { wrap = document.createElement('div'); wrap.id = 'toast-wrap'; document.body.appendChild(wrap); }
+    var t = document.createElement('div');
+    t.className = 'toast' + (type ? ' ' + type : '');
+    t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2600);
   }
 
+  /* ---------- 日期显示 ---------- */
+  (function () {
+    var d = new Date();
+    var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    $('todayChip').textContent = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + wd;
+  })();
+
+  /* ---------- 标签切换 ---------- */
+  var currentTab = 'stock';
+  $('tabbar').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-tab]') : null;
+    if (!btn) return;
+    currentTab = btn.getAttribute('data-tab');
+    var btns = document.querySelectorAll('#tabbar .tab-btn');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i].getAttribute('data-tab') === currentTab);
+    ['stock', 'buy', 'sell', 'expense'].forEach(function (t) { $('panel-' + t).classList.toggle('hidden', t !== currentTab); });
+    renderAll();
+  });
+
+  /* ---------- KPI ---------- */
   function renderKpis() {
     var s = Store.summary();
-    document.getElementById('kpiRow').innerHTML =
-      kpi('产品品类', s.productCount, 'SKU 总数', '') +
-      kpi('库存总量', UI.numFmt(s.totalQty), '各类烟花库存合计', 'k-green') +
-      kpi('库存成本', UI.money(s.totalValue), '按采购价估算', '') +
-      kpi('今日销售额', UI.money(s.todaySales), '今日出库金额', 'k-amber') +
-      kpi('库存预警', s.alertCount, '其中缺货 ' + s.dangerCount + ' 项', s.alertCount ? 'k-red' : 'k-green');
+    $('kpiStock').textContent = numFmt(s.totalStock);
+    $('kpiStockCost').textContent = money(s.stockCost);
+    $('kpiPurchase').textContent = money(s.purchaseTotal);
+    $('kpiSale').textContent = money(s.saleTotal);
+    $('kpiExpense').textContent = money(s.expenseTotal);
   }
 
-  function renderAlerts() {
-    var low = Store.lowStockList();
-    document.getElementById('alertCount').textContent = low.length ? '共 ' + low.length + ' 项需要关注' : '状态良好';
-    var box = document.getElementById('alertList');
-    if (!low.length) {
-      box.innerHTML = '<div class="empty">当前库存状态良好，暂无预警。</div>';
+  /* ---------- 产品下拉 ---------- */
+  function fillProductSelects() {
+    var prods = Store.listProducts();
+    var opts = prods.map(function (p) {
+      return '<option value="' + esc(p.id) + '">' + esc(p.name) + '（库存 ' + numFmt(p.stock) + ' ' + esc(p.unit) + '）</option>';
+    }).join('');
+    ['buyProduct', 'sellProduct'].forEach(function (id) {
+      var sel = $(id), prev = sel.value;
+      sel.innerHTML = '<option value="">请选择产品…</option>' + opts;
+      if (prev) sel.value = prev;
+    });
+  }
+
+  /* ---------- 库存 ---------- */
+  function renderStock() {
+    var q = ($('stockSearch').value || '').trim().toLowerCase();
+    var all = Store.listProducts();
+    var list = all.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) >= 0; });
+    var tbody = $('stockTbody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty">暂无产品，点右上角「新增产品」添加</div></td></tr>';
+    } else {
+      tbody.innerHTML = list.map(function (p) {
+        return '<tr>' +
+          '<td><span class="strong">' + esc(p.name) + '</span></td>' +
+          '<td class="num"><span class="strong">' + numFmt(p.stock) + '</span> ' + esc(p.unit) + '</td>' +
+          '<td class="num">' + money(p.cost) + '</td>' +
+          '<td class="num">' + money(p.price) + '</td>' +
+          '<td><button class="btn ghost small" data-edit="' + esc(p.id) + '" type="button">编辑</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    $('stockStat').textContent = '共 ' + all.length + ' 个产品 · 当前显示 ' + list.length + ' 个';
+  }
+  $('stockSearch').addEventListener('input', renderStock);
+
+  /* ---------- 产品弹窗 ---------- */
+  var editingId = null;
+  function openProdDlg(p) {
+    editingId = p ? p.id : null;
+    $('prodDlgTitle').textContent = p ? '编辑产品' : '新增产品';
+    $('pfName').value = p ? p.name : '';
+    $('pfUnit').value = p ? (p.unit || '个') : '个';
+    $('pfStock').value = p ? p.stock : 0;
+    $('pfCost').value = p ? (p.cost || 0) : 0;
+    $('pfPrice').value = p ? (p.price || 0) : 0;
+    $('pfNote').value = p ? (p.note || '') : '';
+    $('pfDeleteBtn').classList.toggle('hidden', !p);
+    $('prodDlg').showModal();
+  }
+  $('addProductBtn').addEventListener('click', function () { openProdDlg(null); });
+  $('stockTbody').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-edit]') : null;
+    if (!btn) return;
+    var p = Store.getProduct(btn.getAttribute('data-edit'));
+    if (p) openProdDlg(p);
+  });
+  $('pfSaveBtn').addEventListener('click', function () {
+    var data = {
+      name: $('pfName').value.trim(),
+      unit: $('pfUnit').value.trim() || '个',
+      stock: Number($('pfStock').value) || 0,
+      cost: Number($('pfCost').value) || 0,
+      price: Number($('pfPrice').value) || 0,
+      note: $('pfNote').value.trim()
+    };
+    try {
+      if (editingId) { Store.updateProduct(editingId, data); toast('产品已更新', 'ok'); }
+      else { Store.addProduct(data); toast('产品已新增', 'ok'); }
+      $('prodDlg').close();
+      renderAll();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+  $('pfDeleteBtn').addEventListener('click', function () {
+    if (!editingId) return;
+    var p = Store.getProduct(editingId);
+    if (!p) return;
+    if (confirm('确定删除产品「' + p.name + '」吗？')) {
+      Store.deleteProduct(editingId);
+      $('prodDlg').close();
+      toast('产品已删除', 'ok');
+      renderAll();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var closer = e.target.closest ? e.target.closest('[data-close]') : null;
+    if (closer) { var d = closer.closest('dialog'); if (d) d.close(); }
+    if (e.target && e.target.tagName === 'DIALOG' && e.target.classList.contains('dlg')) e.target.close();
+  });
+
+  /* ---------- 采买 ---------- */
+  $('buyDate').value = Store.today();
+  function buyPreview() {
+    var p = Store.getProduct($('buyProduct').value);
+    var qty = Number($('buyQty').value) || 0;
+    var price = Number($('buyPrice').value) || 0;
+    var el = $('buyPreview');
+    if (!p || qty <= 0) { el.textContent = '金额：—'; return; }
+    el.textContent = '金额：' + money(qty * price) + ' · 采买后库存：' + numFmt(p.stock) + ' → ' + numFmt(Number(p.stock) + qty) + ' ' + p.unit;
+  }
+  $('buyProduct').addEventListener('change', function () {
+    var p = Store.getProduct(this.value);
+    if (p) $('buyPrice').value = p.cost || 0;
+    buyPreview();
+  });
+  $('buyQty').addEventListener('input', buyPreview);
+  $('buyPrice').addEventListener('input', buyPreview);
+  $('buyForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    try {
+      var rec = Store.addPurchase({
+        date: $('buyDate').value || Store.today(),
+        productId: $('buyProduct').value,
+        qty: Number($('buyQty').value) || 0,
+        unitPrice: Number($('buyPrice').value) || 0,
+        note: $('buyNote').value
+      });
+      toast('采买成功 · ' + rec.no + ' · 金额 ' + money(rec.amount), 'ok');
+      $('buyQty').value = '';
+      $('buyNote').value = '';
+      renderAll();
+      buyPreview();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+  $('buyForm').addEventListener('reset', function () {
+    setTimeout(function () { $('buyDate').value = Store.today(); buyPreview(); }, 0);
+  });
+
+  function renderPurchases() {
+    var list = Store.listPurchases().slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    var total = 0;
+    list.forEach(function (r) { total += Number(r.amount) || 0; });
+    var tbody = $('buyTbody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7"><div class="empty">暂无采买记录</div></td></tr>';
+    } else {
+      tbody.innerHTML = list.map(function (r) {
+        var p = Store.getProduct(r.productId);
+        var unit = p ? p.unit : '';
+        return '<tr>' +
+          '<td class="mono">' + esc(r.date) + '</td>' +
+          '<td><span class="strong">' + esc(r.productName) + '</span></td>' +
+          '<td class="num">' + numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
+          '<td class="num">' + money(r.unitPrice) + '</td>' +
+          '<td class="num strong">' + money(r.amount) + '</td>' +
+          '<td class="sub">' + esc(r.note || '—') + '</td>' +
+          '<td><button class="btn danger small" data-undo-buy="' + esc(r.id) + '" type="button">撤销</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    $('buyCount').textContent = '共 ' + list.length + ' 条 · 合计 ' + money(total);
+  }
+  $('buyTbody').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-undo-buy]') : null;
+    if (!btn) return;
+    if (confirm('确定撤销这笔采买吗？撤销后库存会扣回。')) {
+      try { Store.undoPurchase(btn.getAttribute('data-undo-buy')); toast('采买已撤销', 'ok'); renderAll(); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+  });
+
+  /* ---------- 零售卖出 ---------- */
+  $('sellDate').value = Store.today();
+  function sellPreview() {
+    var p = Store.getProduct($('sellProduct').value);
+    var qty = Number($('sellQty').value) || 0;
+    var price = Number($('sellPrice').value) || 0;
+    var el = $('sellPreview');
+    if (!p) { el.textContent = '金额：—'; el.style.color = ''; return; }
+    if (qty <= 0) { el.textContent = '当前库存：' + numFmt(p.stock) + ' ' + p.unit; el.style.color = ''; return; }
+    if (qty > Number(p.stock)) {
+      el.textContent = '库存不足：当前库存 ' + numFmt(p.stock) + ' ' + p.unit;
+      el.style.color = 'var(--red-deep)';
       return;
     }
-    box.innerHTML = low.slice(0, 6).map(function (x) {
-      var p = x.p;
-      return '<div class="alert-item">' +
-        '<div>' +
-          '<div class="a-name">' + UI.esc(p.name) + '</div>' +
-          '<div class="a-meta">' + UI.esc(p.sku) + ' · ' + UI.esc(p.level || '') + ' · 安全库存 ' + UI.numFmt(p.safetyStock) + ' ' + UI.esc(p.unit) + '</div>' +
-        '</div>' +
-        '<div class="a-num">当前 <b>' + UI.numFmt(p.stock) + '</b> ' + UI.esc(p.unit) + ' ' + UI.statusBadge(x.st) +
-          '<br><a class="small" href="inbound.html?product=' + encodeURIComponent(p.id) + '">去补货 →</a></div>' +
-        '</div>';
-    }).join('');
+    el.textContent = '金额：' + money(qty * price) + ' · 卖出后库存：' + numFmt(p.stock) + ' → ' + numFmt(Number(p.stock) - qty) + ' ' + p.unit;
+    el.style.color = '';
   }
-
-  function renderFeed() {
-    var feed = Store.recentFeed(8);
-    var box = document.getElementById('feedList');
-    if (!feed.length) { box.innerHTML = '<div class="empty">暂无出入库记录</div>'; return; }
-    box.innerHTML = feed.map(function (f) {
-      var tag = f.type === 'in' ? '<span class="tag in">入库</span>' : '<span class="tag out">出库</span>';
-      return '<div class="feed-item">' +
-        '<span class="feed-date">' + f.date.slice(5) + '</span>' +
-        tag +
-        '<span class="feed-main"><span class="f-name">' + UI.esc(f.productName) + '</span> · ' + UI.numFmt(f.qty) + ' ' + UI.esc(f.unit) + '</span>' +
-        '<span class="feed-amt">' + UI.money(f.amount) + '</span>' +
-        '</div>';
-    }).join('');
-  }
-
-  function renderCharts() {
-    var t = Store.trend(14);
-    Charts.line(document.getElementById('trendChart'), {
-      labels: t.map(function (r) { return r.label; }),
-      series: [
-        { name: '采购入库', color: '#2f5d4f', data: t.map(function (r) { return r.inAmt; }) },
-        { name: '销售出库', color: '#c2402b', data: t.map(function (r) { return r.outAmt; }) }
-      ]
-    });
-
-    var cats = Store.categoryStock();
-    Charts.donut(document.getElementById('catChart'), {
-      items: cats.map(function (c, i) { return { label: c.name, value: c.value, color: Charts.palette(i) }; }),
-      centerValue: UI.numFmt(Math.round(Store.summary().totalValue)),
-      centerLabel: '库存成本(元)'
-    });
-  }
-
-  function render() {
-    renderKpis();
-    renderAlerts();
-    renderFeed();
-    renderCharts();
-  }
-
-  document.getElementById('resetLink').addEventListener('click', function (e) {
+  $('sellProduct').addEventListener('change', function () {
+    var p = Store.getProduct(this.value);
+    if (p) $('sellPrice').value = p.price || 0;
+    sellPreview();
+  });
+  $('sellQty').addEventListener('input', sellPreview);
+  $('sellPrice').addEventListener('input', sellPreview);
+  $('sellForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    if (confirm('确定要清空本机数据并恢复为演示数据吗？该操作不可撤销。')) {
+    try {
+      var rec = Store.addSale({
+        date: $('sellDate').value || Store.today(),
+        productId: $('sellProduct').value,
+        qty: Number($('sellQty').value) || 0,
+        unitPrice: Number($('sellPrice').value) || 0,
+        note: $('sellNote').value
+      });
+      toast('卖出成功 · ' + rec.no + ' · 金额 ' + money(rec.amount), 'ok');
+      $('sellQty').value = '';
+      $('sellNote').value = '';
+      renderAll();
+      sellPreview();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+  $('sellForm').addEventListener('reset', function () {
+    setTimeout(function () { $('sellDate').value = Store.today(); sellPreview(); }, 0);
+  });
+
+  function renderSales() {
+    var list = Store.listSales().slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    var total = 0;
+    list.forEach(function (r) { total += Number(r.amount) || 0; });
+    var tbody = $('sellTbody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7"><div class="empty">暂无卖出记录</div></td></tr>';
+    } else {
+      tbody.innerHTML = list.map(function (r) {
+        var p = Store.getProduct(r.productId);
+        var unit = p ? p.unit : '';
+        return '<tr>' +
+          '<td class="mono">' + esc(r.date) + '</td>' +
+          '<td><span class="strong">' + esc(r.productName) + '</span></td>' +
+          '<td class="num">' + numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
+          '<td class="num">' + money(r.unitPrice) + '</td>' +
+          '<td class="num strong">' + money(r.amount) + '</td>' +
+          '<td class="sub">' + esc(r.note || '—') + '</td>' +
+          '<td><button class="btn danger small" data-undo-sell="' + esc(r.id) + '" type="button">撤销</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    $('sellCount').textContent = '共 ' + list.length + ' 条 · 合计 ' + money(total);
+  }
+  $('sellTbody').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-undo-sell]') : null;
+    if (!btn) return;
+    if (confirm('确定撤销这笔卖出吗？撤销后库存会加回。')) {
+      try { Store.undoSale(btn.getAttribute('data-undo-sell')); toast('卖出已撤销', 'ok'); renderAll(); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+  });
+
+  /* ---------- 其他开支 ---------- */
+  $('expDate').value = Store.today();
+  $('expForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    try {
+      var rec = Store.addExpense({
+        date: $('expDate').value || Store.today(),
+        category: $('expCategory').value,
+        amount: Number($('expAmount').value) || 0,
+        note: $('expNote').value
+      });
+      toast('已记开支 · ' + rec.category + ' ' + money(rec.amount), 'ok');
+      $('expAmount').value = '';
+      $('expNote').value = '';
+      renderAll();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+  $('expForm').addEventListener('reset', function () {
+    setTimeout(function () { $('expDate').value = Store.today(); }, 0);
+  });
+
+  function renderExpenses() {
+    var list = Store.listExpenses().slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    var total = 0;
+    list.forEach(function (r) { total += Number(r.amount) || 0; });
+    var tbody = $('expTbody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty">暂无开支记录</div></td></tr>';
+    } else {
+      tbody.innerHTML = list.map(function (r) {
+        return '<tr>' +
+          '<td class="mono">' + esc(r.date) + '</td>' +
+          '<td class="strong">' + esc(r.category) + '</td>' +
+          '<td class="num strong" style="color:var(--red-deep)">' + money(r.amount) + '</td>' +
+          '<td class="sub">' + esc(r.note || '—') + '</td>' +
+          '<td><button class="btn danger small" data-del-exp="' + esc(r.id) + '" type="button">删除</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    $('expCount').textContent = '共 ' + list.length + ' 条 · 合计 ' + money(total);
+  }
+  $('expTbody').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-del-exp]') : null;
+    if (!btn) return;
+    if (confirm('确定删除这条开支记录吗？')) {
+      try { Store.deleteExpense(btn.getAttribute('data-del-exp')); toast('已删除', 'ok'); renderAll(); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+  });
+
+  /* ---------- 恢复 / 清空 ---------- */
+  $('resetLink').addEventListener('click', function (e) {
+    e.preventDefault();
+    if (confirm('确定恢复为默认数据吗？将覆盖当前浏览器里的数据。')) {
       Store.reset();
-      UI.toast('已重置为演示数据', 'ok');
-      render();
+      toast('已恢复默认数据', 'ok');
+      renderAll();
     }
   });
-
-  document.getElementById('resetEmptyLink').addEventListener('click', function (e) {
+  $('resetEmptyLink').addEventListener('click', function (e) {
     e.preventDefault();
-    if (confirm('确定清空本机全部数据吗？\n清空后产品、出入库记录、收支明细全部为空，可从零开始导入自己的数据。该操作不可撤销。')) {
+    if (confirm('确定清空本机全部数据吗？清空后所有产品和记录都会为空。')) {
       Store.resetEmpty();
-      UI.toast('已清空为空库', 'ok');
-      render();
+      toast('已清空为空库', 'ok');
+      renderAll();
     }
   });
 
-  render();
+  /* ---------- 总渲染 ---------- */
+  function renderAll() {
+    renderKpis();
+    renderStock();
+    fillProductSelects();
+    renderPurchases();
+    renderSales();
+    renderExpenses();
+    buyPreview();
+    sellPreview();
+  }
+
+  renderAll();
 })();
 </script>
 </body>
