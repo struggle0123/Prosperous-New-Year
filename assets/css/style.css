@@ -400,3 +400,10 @@ dialog.sheet{width:min(520px,100vw);}
 .stl-detail{min-width:0;}
 .stl-detail th,.stl-detail td{padding:6px 10px;}
 .stl-note{padding:6px 12px;font-size:12px;}
+
+/* ---------- 采买记录按天分组 ---------- */
+.buy-day-row td{background:var(--paper-3);padding:8px 12px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);font-family:var(--serif);font-weight:700;font-size:14px;}
+.buy-day-row:first-child td{border-top:none;}
+.buy-day-row .day-name{color:var(--red-deep);}
+.buy-day-row .day-meta{font-family:var(--sans);font-weight:400;font-size:12px;color:var(--muted);margin-left:10px;}
+.buy-day-row .day-total{float:right;font-family:var(--mono);color:var(--ink);}

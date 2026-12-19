@@ -94,7 +94,7 @@
           <div class="table-wrap">
             <table class="ledger">
               <thead>
-                <tr><th>日期</th><th>产品</th><th class="num">数量</th><th class="num">单价</th><th class="num">金额</th><th>备注</th><th></th></tr>
+                <tr><th>产品</th><th class="num">数量</th><th class="num">单价</th><th class="num">金额</th><th>备注</th><th></th></tr>
               </thead>
               <tbody id="buyTbody"></tbody>
             </table>
@@ -452,6 +452,14 @@
     setTimeout(function () { $('buyDate').value = Store.today(); buyPreview(); }, 0);
   });
 
+  function shortCnDate(dateStr) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(dateStr || ''));
+    if (!m) return String(dateStr || '');
+    var text = Number(m[2]) + '月' + Number(m[3]) + '日';
+    if (Number(m[1]) !== new Date().getFullYear()) text = m[1] + '年' + text;
+    return text;
+  }
+
   function renderPurchases() {
     var list = Store.listPurchases().slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
@@ -461,28 +469,45 @@
     list.forEach(function (r) { total += Number(r.amount) || 0; });
     var tbody = $('buyTbody');
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="7"><div class="empty">暂无采买记录</div></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty">暂无采买记录</div></td></tr>';
     } else {
-      tbody.innerHTML = list.map(function (r) {
-        var p = Store.getProduct(r.productId);
-        var unit = p ? p.unit : '';
-        var recUnit = r.unit || '';
-        var qtyText = numFmt(r.qty) + ' ' + esc(recUnit || unit);
-        if (recUnit === '件' && unit && unit !== '件' && p && Number(p.pcsPerCase) > 1) {
-          qtyText += '<br><span class="sub">= ' + numFmt(Number(r.qtyTotal) || num(r.qty) * Number(p.pcsPerCase)) + ' ' + esc(unit) + '</span>';
-        }
-        return '<tr>' +
-          '<td class="mono">' + esc(r.date) + '</td>' +
-          '<td><span class="strong">' + esc(r.productName) + '</span></td>' +
-          '<td class="num">' + qtyText + '</td>' +
-          '<td class="num">' + money(r.unitPrice) + '</td>' +
-          '<td class="num strong">' + money(r.amount) + '</td>' +
-          '<td class="sub">' + esc(r.note || '—') + '</td>' +
-          '<td><button class="btn danger small" data-undo-buy="' + esc(r.id) + '" type="button">撤销</button></td>' +
-          '</tr>';
-      }).join('');
+      /* 按天分组：10月1日采买了什么、10月2日采买了什么 */
+      var byDate = {}, order = [];
+      list.forEach(function (r) {
+        if (!byDate[r.date]) { byDate[r.date] = []; order.push(r.date); }
+        byDate[r.date].push(r);
+      });
+      var html = '';
+      order.forEach(function (date) {
+        var rows = byDate[date];
+        var dayTotal = 0;
+        rows.forEach(function (r) { dayTotal += Number(r.amount) || 0; });
+        html += '<tr class="buy-day-row"><td colspan="6">' +
+          '<span class="day-name">' + esc(shortCnDate(date)) + '</span>' +
+          '<span class="day-meta">采买 ' + rows.length + ' 笔</span>' +
+          '<span class="day-total">当天合计 ' + money(dayTotal) + '</span>' +
+          '</td></tr>';
+        rows.forEach(function (r) {
+          var p = Store.getProduct(r.productId);
+          var unit = p ? p.unit : '';
+          var recUnit = r.unit || '';
+          var qtyText = numFmt(r.qty) + ' ' + esc(recUnit || unit);
+          if (recUnit === '件' && unit && unit !== '件' && p && Number(p.pcsPerCase) > 1) {
+            qtyText += '<br><span class="sub">= ' + numFmt(Number(r.qtyTotal) || num(r.qty) * Number(p.pcsPerCase)) + ' ' + esc(unit) + '</span>';
+          }
+          html += '<tr>' +
+            '<td><span class="strong">' + esc(r.productName) + '</span></td>' +
+            '<td class="num">' + qtyText + '</td>' +
+            '<td class="num">' + money(r.unitPrice) + '</td>' +
+            '<td class="num strong">' + money(r.amount) + '</td>' +
+            '<td class="sub">' + esc(r.note || '—') + '</td>' +
+            '<td><button class="btn danger small" data-undo-buy="' + esc(r.id) + '" type="button">撤销</button></td>' +
+            '</tr>';
+        });
+      });
+      tbody.innerHTML = html;
     }
-    $('buyCount').textContent = '共 ' + list.length + ' 条 · 合计 ' + money(total);
+    $('buyCount').textContent = '共 ' + list.length + ' 条 · 总合计 ' + money(total);
   }
   $('buyTbody').addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-undo-buy]') : null;
