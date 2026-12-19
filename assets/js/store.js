@@ -254,6 +254,8 @@
     var d = ensure();
     var name = String(data.name || '').trim();
     if (!name) throw new Error('请填写产品名称');
+    var pcs = num(data.pcsPerCase) > 0 ? num(data.pcsPerCase) : 1;
+    var cost = round2(num(data.cost));
     var p = {
       id: uid('p'),
       sku: String(data.sku || '').trim() || nextSku(),
@@ -263,9 +265,9 @@
       spec: '',
       unit: String(data.unit || '个').trim() || '个',
       price: round2(num(data.price)),
-      cost: round2(num(data.cost)),
-      costPiece: round2(num(data.cost)),
-      pcsPerCase: 1,
+      cost: cost,
+      costPiece: pcs > 1 ? round2(cost / pcs) : cost,
+      pcsPerCase: pcs,
       stock: num(data.stock),
       safetyStock: 0,
       supplierId: '',
@@ -287,8 +289,15 @@
       p.name = nm;
     }
     if (data.unit !== undefined) p.unit = String(data.unit).trim() || p.unit;
+    if (data.pcsPerCase !== undefined) {
+      var pcs = num(data.pcsPerCase);
+      p.pcsPerCase = pcs > 0 ? pcs : 1;
+    }
     if (data.stock !== undefined) p.stock = num(data.stock);
-    if (data.cost !== undefined) p.cost = round2(num(data.cost));
+    if (data.cost !== undefined) {
+      p.cost = round2(num(data.cost));
+      p.costPiece = p.pcsPerCase > 1 ? round2(p.cost / p.pcsPerCase) : p.cost;
+    }
     if (data.price !== undefined) p.price = round2(num(data.price));
     if (data.note !== undefined) p.note = String(data.note).trim();
     p.updatedAt = Date.now();
@@ -308,14 +317,20 @@
   /* ---------------- 采买（进货） ---------------- */
   function listPurchases() { return ensure().inbound.slice(); }
 
+  /** 采买：mode='case' 按整件录入（数量=件数，单价=整件价）；mode='unit' 按个录入（数量=个数，单价=每个价）*/
   function addPurchase(data) {
     var d = ensure();
     var p = getProduct(data.productId);
     if (!p) throw new Error('请选择产品');
+    var pcs = num(p.pcsPerCase) > 0 ? num(p.pcsPerCase) : 1;
+    var mode = data.mode === 'unit' ? 'unit' : 'case';
     var qty = num(data.qty);
     if (!(qty > 0)) throw new Error('数量必须大于 0');
     var price = round2(num(data.unitPrice));
     if (price < 0) throw new Error('单价不能为负数');
+    /* 换算成入库个数 */
+    var qtyIn = mode === 'case' ? qty * pcs : qty;
+    var amount = round2(qty * price);
     var rec = {
       id: uid('in'),
       no: 'RK-' + pad(d.seq.inbound++, 4),
@@ -324,15 +339,24 @@
       productName: p.name,
       sku: p.sku,
       qty: qty,
+      unit: mode === 'case' ? '件' : '个',
+      qtyTotal: qtyIn,
       unitPrice: price,
-      amount: round2(qty * price),
+      amount: amount,
       operator: '管理员',
       note: String(data.note || '').trim(),
       createdAt: Date.now()
     };
     d.inbound.push(rec);
-    p.stock = num(p.stock) + qty;
-    if (price > 0) { p.cost = price; p.costPiece = price; }
+    p.stock = num(p.stock) + qtyIn;
+    if (price > 0) {
+      if (mode === 'case') {
+        p.cost = price;
+        p.costPiece = pcs > 1 ? round2(price / pcs) : price;
+      } else {
+        p.costPiece = price;
+      }
+    }
     p.lastInboundAt = rec.date;
     p.updatedAt = Date.now();
     persist();
@@ -345,9 +369,10 @@
     for (var i = 0; i < d.inbound.length; i++) if (d.inbound[i].id === recordId) { idx = i; break; }
     if (idx < 0) throw new Error('采买记录不存在');
     var rec = d.inbound[idx];
+    var qtyBack = num(rec.qtyTotal) || num(rec.qty);
     var p = getProduct(rec.productId);
-    if (p && num(p.stock) < rec.qty) throw new Error('当前库存不足 ' + rec.qty + '，无法撤销这笔采买');
-    if (p) { p.stock = num(p.stock) - rec.qty; p.updatedAt = Date.now(); }
+    if (p && num(p.stock) < qtyBack) throw new Error('当前库存不足 ' + qtyBack + '，无法撤销这笔采买');
+    if (p) { p.stock = num(p.stock) - qtyBack; p.updatedAt = Date.now(); }
     d.inbound.splice(idx, 1);
     persist();
   }
@@ -528,7 +553,11 @@
   function summary() {
     var d = ensure();
     var totalStock = 0, stockCost = 0;
-    d.products.forEach(function (p) { totalStock += num(p.stock); stockCost += num(p.stock) * num(p.cost); });
+    d.products.forEach(function (p) {
+      var cp = num(p.costPiece) || num(p.cost);
+      totalStock += num(p.stock);
+      stockCost += num(p.stock) * cp;
+    });
     var purchaseTotal = 0; d.inbound.forEach(function (r) { purchaseTotal += num(r.amount); });
     var saleTotal = 0; d.outbound.forEach(function (r) { saleTotal += num(r.amount); });
     var expenseTotal = 0; (d.finance || []).forEach(function (r) { expenseTotal += num(r.amount); });

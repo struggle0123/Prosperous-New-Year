@@ -70,9 +70,15 @@
             <div class="field"><label>日期</label><input type="date" id="buyDate"></div>
             <div class="field"><label>产品<span class="req">*</span></label><select id="buyProduct"></select></div>
             <div class="form-grid">
-              <div class="field"><label>数量<span class="req">*</span></label><input type="number" id="buyQty" step="any" min="0" placeholder="0"></div>
-              <div class="field"><label>单价（元）</label><input type="number" id="buyPrice" step="0.01" min="0" value="0"></div>
+              <div class="field"><label>录入方式</label>
+                <select id="buyMode">
+                  <option value="case">按件（整件）</option>
+                  <option value="unit">按个（拆散）</option>
+                </select>
+              </div>
+              <div class="field"><label id="buyQtyLabel">数量（件）<span class="req">*</span></label><input type="number" id="buyQty" step="any" min="0" placeholder="0"></div>
             </div>
+            <div class="field"><label id="buyPriceLabel">整件单价（元）</label><input type="number" id="buyPrice" step="0.01" min="0" value="0"></div>
             <div class="field"><label>备注</label><input id="buyNote" placeholder="选填"></div>
             <p class="small muted" id="buyPreview">金额：—</p>
             <div class="form-actions mt16">
@@ -108,9 +114,10 @@
           <div class="field"><label>日期</label><input type="date" id="sellDate"></div>
             <div class="field"><label>产品<span class="req">*</span></label><select id="sellProduct"></select></div>
             <div class="form-grid">
-              <div class="field"><label>数量<span class="req">*</span></label><input type="number" id="sellQty" step="any" min="0" placeholder="0"></div>
-              <div class="field"><label>售价（元）</label><input type="number" id="sellPrice" step="0.01" min="0" value="0"></div>
+              <div class="field"><label id="sellQtyLabel">数量（个）<span class="req">*</span></label><input type="number" id="sellQty" step="any" min="0" placeholder="0"></div>
+              <div class="field"><label>售价（元/个）</label><input type="number" id="sellPrice" step="0.01" min="0" value="0"></div>
             </div>
+            <p class="small muted" id="sellSplitHint" style="margin:-6px 0 10px"></p>
             <label class="check-line"><input type="checkbox" id="sellGift"> 赠送产品（赠品，不计金额，库存照扣）</label>
             <button class="btn ghost" id="addSellItemBtn" type="button" style="width:100%">＋ 加入本次清单</button>
             <div class="sell-cart" id="sellCart"></div>
@@ -207,6 +214,7 @@
     <div class="form-grid">
       <div class="field full"><label>产品名称<span class="req">*</span></label><input id="pfName" placeholder="如：金玉满堂"></div>
       <div class="field"><label>单位</label><input id="pfUnit" value="个" placeholder="个 / 件 / 盒 / 包"></div>
+      <div class="field"><label>每件几个</label><input id="pfPcs" type="number" step="1" min="1" value="1"></div>
       <div class="field"><label>库存</label><input id="pfStock" type="number" step="any" min="0" value="0"></div>
       <div class="field"><label>采购价（元）</label><input id="pfCost" type="number" step="0.01" min="0" value="0"></div>
       <div class="field"><label>零售价（元）</label><input id="pfPrice" type="number" step="0.01" min="0" value="0"></div>
@@ -281,6 +289,15 @@
   }
 
   /* ---------- 库存 ---------- */
+  function caseSplit(p, total) {
+    var pcs = Number(p.pcsPerCase) > 0 ? Number(p.pcsPerCase) : 1;
+    if (pcs <= 1 || !(total > 0)) return '';
+    var cases = Math.floor(total / pcs);
+    var rest = total - cases * pcs;
+    if (rest === 0) return cases + '件整';
+    return cases + '件+' + rest + '个';
+  }
+
   function renderStock() {
     var q = ($('stockSearch').value || '').trim().toLowerCase();
     var all = Store.listProducts();
@@ -290,9 +307,11 @@
       tbody.innerHTML = '<tr><td colspan="5"><div class="empty">暂无产品，点右上角「新增产品」添加</div></td></tr>';
     } else {
       tbody.innerHTML = list.map(function (p) {
+        var split = caseSplit(p, p.stock);
         return '<tr>' +
           '<td><span class="strong">' + esc(p.name) + '</span></td>' +
-          '<td class="num"><span class="strong">' + numFmt(p.stock) + '</span> ' + esc(p.unit) + '</td>' +
+          '<td class="num"><span class="strong">' + numFmt(p.stock) + '</span> ' + esc(p.unit) +
+            (split ? '<br><span class="sub">（' + split + '）</span>' : '') + '</td>' +
           '<td class="num">' + money(p.cost) + '</td>' +
           '<td class="num">' + money(p.price) + '</td>' +
           '<td><button class="btn ghost small" data-edit="' + esc(p.id) + '" type="button">编辑</button></td>' +
@@ -310,6 +329,7 @@
     $('prodDlgTitle').textContent = p ? '编辑产品' : '新增产品';
     $('pfName').value = p ? p.name : '';
     $('pfUnit').value = p ? (p.unit || '个') : '个';
+    $('pfPcs').value = p ? (Number(p.pcsPerCase) > 0 ? p.pcsPerCase : 1) : 1;
     $('pfStock').value = p ? p.stock : 0;
     $('pfCost').value = p ? (p.cost || 0) : 0;
     $('pfPrice').value = p ? (p.price || 0) : 0;
@@ -328,6 +348,7 @@
     var data = {
       name: $('pfName').value.trim(),
       unit: $('pfUnit').value.trim() || '个',
+      pcsPerCase: Number($('pfPcs').value) || 1,
       stock: Number($('pfStock').value) || 0,
       cost: Number($('pfCost').value) || 0,
       price: Number($('pfPrice').value) || 0,
@@ -359,19 +380,54 @@
 
   /* ---------- 采买 ---------- */
   $('buyDate').value = Store.today();
+
+  function buyPcs() {
+    var p = Store.getProduct($('buyProduct').value);
+    return p ? (Number(p.pcsPerCase) > 0 ? Number(p.pcsPerCase) : 1) : 1;
+  }
+  function buyModeIsCase() { return $('buyMode').value === 'case'; }
+
+  function caseSplit(p, total) {
+    var pcs = Number(p.pcsPerCase) > 0 ? Number(p.pcsPerCase) : 1;
+    if (pcs <= 1 || !(total > 0)) return '';
+    var cases = Math.floor(total / pcs);
+    var rest = total - cases * pcs;
+    if (rest === 0) return cases + '件整';
+    return cases + '件+' + rest + '个';
+  }
+
+  function applyBuyMode() {
+    var p = Store.getProduct($('buyProduct').value);
+    var isCase = buyModeIsCase();
+    $('buyQtyLabel').textContent = isCase ? '数量（件）' : '数量（个）';
+    $('buyPriceLabel').textContent = isCase ? '整件单价（元）' : '每个单价（元）';
+    if (p) {
+      if (isCase) $('buyPrice').value = p.cost || 0;
+      else $('buyPrice').value = p.costPiece || p.cost || 0;
+    }
+    buyPreview();
+  }
+
   function buyPreview() {
     var p = Store.getProduct($('buyProduct').value);
     var qty = Number($('buyQty').value) || 0;
     var price = Number($('buyPrice').value) || 0;
     var el = $('buyPreview');
     if (!p || qty <= 0) { el.textContent = '金额：—'; return; }
-    el.textContent = '金额：' + money(qty * price) + ' · 采买后库存：' + numFmt(p.stock) + ' → ' + numFmt(Number(p.stock) + qty) + ' ' + p.unit;
+    var pcs = buyPcs();
+    var qtyIn = buyModeIsCase() ? qty * pcs : qty;
+    var after = Number(p.stock) + qtyIn;
+    var split = caseSplit(p, after);
+    el.textContent = '金额：' + money(qty * price) + ' · 入库 ' + numFmt(qtyIn) + ' ' + p.unit +
+      (split ? '（' + split + '）' : '') + ' · 采买后库存：' + numFmt(after) + ' ' + p.unit;
   }
   $('buyProduct').addEventListener('change', function () {
     var p = Store.getProduct(this.value);
-    if (p) $('buyPrice').value = p.cost || 0;
+    var isCase = buyModeIsCase();
+    if (p) $('buyPrice').value = isCase ? (p.cost || 0) : (p.costPiece || p.cost || 0);
     buyPreview();
   });
+  $('buyMode').addEventListener('change', applyBuyMode);
   $('buyQty').addEventListener('input', buyPreview);
   $('buyPrice').addEventListener('input', buyPreview);
   $('buyForm').addEventListener('submit', function (e) {
@@ -380,11 +436,12 @@
       var rec = Store.addPurchase({
         date: $('buyDate').value || Store.today(),
         productId: $('buyProduct').value,
+        mode: $('buyMode').value,
         qty: Number($('buyQty').value) || 0,
         unitPrice: Number($('buyPrice').value) || 0,
         note: $('buyNote').value
       });
-      toast('采买成功 · ' + rec.no + ' · 金额 ' + money(rec.amount), 'ok');
+      toast('采买成功 · ' + rec.no + ' · 入库 ' + numFmt(rec.qtyTotal) + ' ' + (Store.getProduct(rec.productId) || {}).unit + ' · 金额 ' + money(rec.amount), 'ok');
       $('buyQty').value = '';
       $('buyNote').value = '';
       renderAll();
@@ -409,10 +466,15 @@
       tbody.innerHTML = list.map(function (r) {
         var p = Store.getProduct(r.productId);
         var unit = p ? p.unit : '';
+        var recUnit = r.unit || '';
+        var qtyText = numFmt(r.qty) + ' ' + esc(recUnit || unit);
+        if (recUnit === '件' && unit && unit !== '件' && p && Number(p.pcsPerCase) > 1) {
+          qtyText += '<br><span class="sub">= ' + numFmt(Number(r.qtyTotal) || num(r.qty) * Number(p.pcsPerCase)) + ' ' + esc(unit) + '</span>';
+        }
         return '<tr>' +
           '<td class="mono">' + esc(r.date) + '</td>' +
           '<td><span class="strong">' + esc(r.productName) + '</span></td>' +
-          '<td class="num">' + numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
+          '<td class="num">' + qtyText + '</td>' +
           '<td class="num">' + money(r.unitPrice) + '</td>' +
           '<td class="num strong">' + money(r.amount) + '</td>' +
           '<td class="sub">' + esc(r.note || '—') + '</td>' +
@@ -464,13 +526,25 @@
     var p = Store.getProduct($('sellProduct').value);
     var qty = Number($('sellQty').value) || 0;
     var el = $('sellQty');
-    if (!p || qty <= 0) { el.style.borderColor = ''; return; }
+    if (!p) { el.style.borderColor = ''; return; }
     el.style.borderColor = qty > Number(p.stock) ? 'var(--red-deep)' : '';
+    /* 显示换算：卖出 qty 个后剩余的件/个拆分 */
+    var hint = $('sellSplitHint');
+    if (!hint) return;
+    var pcs = Number(p.pcsPerCase) > 0 ? Number(p.pcsPerCase) : 1;
+    if (!(qty > 0) || pcs <= 1) { hint.textContent = ''; return; }
+    var after = Number(p.stock) - qty;
+    var cases = Math.floor(after / pcs);
+    var rest = after - cases * pcs;
+    hint.textContent = '卖出 ' + numFmt(qty) + ' 个后剩余：' + cases + '件整 + ' + rest + '个散的（共 ' + numFmt(after) + ' 个）';
   }
 
   $('sellProduct').addEventListener('change', function () {
     var p = Store.getProduct(this.value);
-    if (p && !$('sellGift').checked) $('sellPrice').value = p.price || 0;
+    if (p) {
+      if (!$('sellGift').checked) $('sellPrice').value = p.price || 0;
+      $('sellQtyLabel').textContent = '数量（' + (p.unit || '个') + '）';
+    }
     sellPreview();
   });
   $('sellQty').addEventListener('input', sellPreview);
@@ -519,7 +593,14 @@
   });
 
   $('confirmSellBtn').addEventListener('click', function () {
-    if (!sellCart.length) { toast('请先加入要卖出的产品', 'err'); return; }
+    /* 清单为空时，自动把当前表单里的产品作为一项加入（支持单产品快速卖出） */
+    if (!sellCart.length) {
+      var p = Store.getProduct($('sellProduct').value);
+      var qty = Number($('sellQty').value) || 0;
+      if (!p) { toast('请选择产品', 'err'); return; }
+      if (!(qty > 0)) { toast('请填写数量', 'err'); return; }
+      sellCart.push({ productId: p.id, qty: qty, price: $('sellGift').checked ? 0 : (Number($('sellPrice').value) || 0), gift: $('sellGift').checked });
+    }
     try {
       var result = Store.addSales({
         date: $('sellDate').value || Store.today(),
@@ -533,8 +614,8 @@
       $('sellNote').value = '';
       $('sellGift').checked = false;
       $('sellPrice').disabled = false;
-      var p = Store.getProduct($('sellProduct').value);
-      if (p) $('sellPrice').value = p.price || 0;
+      var pc = Store.getProduct($('sellProduct').value);
+      if (pc) $('sellPrice').value = pc.price || 0;
       renderAll();
       renderSellCart();
     } catch (err) { toast(err.message, 'err'); }
