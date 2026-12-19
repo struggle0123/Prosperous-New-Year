@@ -362,7 +362,8 @@
     var qty = num(data.qty);
     if (!(qty > 0)) throw new Error('数量必须大于 0');
     if (qty > num(p.stock) + 1e-9) throw new Error('库存不足：当前库存 ' + num(p.stock) + ' ' + (p.unit || ''));
-    var price = data.unitPrice !== undefined && data.unitPrice !== '' ? round2(num(data.unitPrice)) : round2(num(p.price));
+    var isGift = !!data.isGift;
+    var price = isGift ? 0 : (data.unitPrice !== undefined && data.unitPrice !== '' ? round2(num(data.unitPrice)) : round2(num(p.price)));
     if (price < 0) throw new Error('单价不能为负数');
     var rec = {
       id: uid('out'),
@@ -374,7 +375,7 @@
       qty: qty,
       unitPrice: price,
       amount: round2(qty * price),
-      isGift: false,
+      isGift: isGift,
       recipient: '',
       purpose: '',
       payMethod: '',

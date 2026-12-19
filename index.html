@@ -111,6 +111,7 @@
               <div class="field"><label>数量<span class="req">*</span></label><input type="number" id="sellQty" step="any" min="0" placeholder="0"></div>
               <div class="field"><label>售价（元）</label><input type="number" id="sellPrice" step="0.01" min="0" value="0"></div>
             </div>
+            <label class="check-line"><input type="checkbox" id="sellGift"> 赠送产品（赠品，不计金额，库存照扣）</label>
             <div class="field"><label>备注</label><input id="sellNote" placeholder="选填"></div>
             <p class="small muted" id="sellPreview">金额：—</p>
             <div class="form-actions mt16">
@@ -432,6 +433,7 @@
     var p = Store.getProduct($('sellProduct').value);
     var qty = Number($('sellQty').value) || 0;
     var price = Number($('sellPrice').value) || 0;
+    var gift = $('sellGift').checked;
     var el = $('sellPreview');
     if (!p) { el.textContent = '金额：—'; el.style.color = ''; return; }
     if (qty <= 0) { el.textContent = '当前库存：' + numFmt(p.stock) + ' ' + p.unit; el.style.color = ''; return; }
@@ -440,27 +442,39 @@
       el.style.color = 'var(--red-deep)';
       return;
     }
-    el.textContent = '金额：' + money(qty * price) + ' · 卖出后库存：' + numFmt(p.stock) + ' → ' + numFmt(Number(p.stock) - qty) + ' ' + p.unit;
+    el.textContent = (gift ? '赠品 · 金额 ¥0.00' : '金额：' + money(qty * price)) + ' · 卖出后库存：' + numFmt(p.stock) + ' → ' + numFmt(Number(p.stock) - qty) + ' ' + p.unit;
     el.style.color = '';
   }
   $('sellProduct').addEventListener('change', function () {
     var p = Store.getProduct(this.value);
-    if (p) $('sellPrice').value = p.price || 0;
+    if (p && !$('sellGift').checked) $('sellPrice').value = p.price || 0;
     sellPreview();
   });
   $('sellQty').addEventListener('input', sellPreview);
   $('sellPrice').addEventListener('input', sellPreview);
+  $('sellGift').addEventListener('change', function () {
+    $('sellPrice').disabled = this.checked;
+    if (this.checked) {
+      $('sellPrice').value = 0;
+    } else {
+      var p = Store.getProduct($('sellProduct').value);
+      if (p) $('sellPrice').value = p.price || 0;
+    }
+    sellPreview();
+  });
   $('sellForm').addEventListener('submit', function (e) {
     e.preventDefault();
     try {
+      var isGift = $('sellGift').checked;
       var rec = Store.addSale({
         date: $('sellDate').value || Store.today(),
         productId: $('sellProduct').value,
         qty: Number($('sellQty').value) || 0,
         unitPrice: Number($('sellPrice').value) || 0,
+        isGift: isGift,
         note: $('sellNote').value
       });
-      toast('卖出成功 · ' + rec.no + ' · 金额 ' + money(rec.amount), 'ok');
+      toast((isGift ? '赠品出库 · ' : '卖出成功 · ') + rec.no + ' · 金额 ' + money(rec.amount), 'ok');
       $('sellQty').value = '';
       $('sellNote').value = '';
       renderAll();
@@ -468,7 +482,12 @@
     } catch (err) { toast(err.message, 'err'); }
   });
   $('sellForm').addEventListener('reset', function () {
-    setTimeout(function () { $('sellDate').value = Store.today(); sellPreview(); }, 0);
+    setTimeout(function () {
+      $('sellDate').value = Store.today();
+      $('sellGift').checked = false;
+      $('sellPrice').disabled = false;
+      sellPreview();
+    }, 0);
   });
 
   function renderSales() {
@@ -487,9 +506,9 @@
         var unit = p ? p.unit : '';
         return '<tr>' +
           '<td class="mono">' + esc(r.date) + '</td>' +
-          '<td><span class="strong">' + esc(r.productName) + '</span></td>' +
+          '<td><span class="strong">' + esc(r.productName) + '</span>' + (r.isGift ? ' <span class="gift-tag">赠品</span>' : '') + '</td>' +
           '<td class="num">' + numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
-          '<td class="num">' + money(r.unitPrice) + '</td>' +
+          '<td class="num">' + (r.isGift ? '—' : money(r.unitPrice)) + '</td>' +
           '<td class="num strong">' + money(r.amount) + '</td>' +
           '<td class="sub">' + esc(r.note || '—') + '</td>' +
           '<td><button class="btn danger small" data-undo-sell="' + esc(r.id) + '" type="button">撤销</button></td>' +
