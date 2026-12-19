@@ -8,8 +8,22 @@
 
   var KEY = 'gxfc_store_v1';
 
-  /* 烟花爆竹产品类别 & 产品级别（GB 10631 口径） */
-  var CATEGORIES = ['爆竹类', '喷花类', '旋转类', '升空类', '吐珠类', '玩具类', '礼花弹类', '组合烟花类', '其他'];
+  /* 烟花品类只有三类：爆竹 / 烟花 / 组合烟花 */
+  var CATEGORIES = ['爆竹', '烟花', '组合烟花'];
+  /* 旧数据（九分类）与导入数据的自动归并规则 */
+  var CAT_ALIAS = {
+    '爆竹类': '爆竹', '组合烟花类': '组合烟花',
+    '喷花类': '烟花', '旋转类': '烟花', '升空类': '烟花', '吐珠类': '烟花',
+    '玩具类': '烟花', '礼花弹类': '烟花', '其他': '烟花'
+  };
+  function normalizeCategory(c) {
+    c = String(c || '').trim();
+    if (CATEGORIES.indexOf(c) >= 0) return c;
+    if (CAT_ALIAS[c]) return CAT_ALIAS[c];
+    if (c.indexOf('爆竹') >= 0) return '爆竹';
+    if (c.indexOf('组合') >= 0) return '组合烟花';
+    return '烟花';
+  }
   var LEVELS = ['A级', 'B级', 'C级', 'D级'];
   var UNITS = ['箱', '挂', '包', '支', '捆', '盒', '组', '个', '件'];
 
@@ -43,20 +57,20 @@
   ];
 
   var SEED_PRODUCTS = [
-    { id: 'p1', sku: 'YH-1001', name: '大地红鞭炮 2000响', category: '爆竹类', level: 'C级', spec: '2000响/挂', unit: '挂', price: 38, cost: 27, safetyStock: 50, supplierId: 's1', note: '经典年货爆竹' },
-    { id: 'p2', sku: 'YH-1002', name: '特装大地红 5000响', category: '爆竹类', level: 'C级', spec: '5000响/挂', unit: '挂', price: 78, cost: 53, safetyStock: 30, supplierId: 's1', note: '' },
-    { id: 'p3', sku: 'YH-1003', name: '仙女棒（手持喷花）', category: '喷花类', level: 'D级', spec: '30cm · 20支/包', unit: '包', price: 15, cost: 9.5, safetyStock: 80, supplierId: 's1', note: '儿童可手持' },
-    { id: 'p4', sku: 'YH-1004', name: '加特林机枪烟花', category: '吐珠类', level: 'C级', spec: '100发/支', unit: '支', price: 45, cost: 31, safetyStock: 15, supplierId: 's2', note: '网红手持款' },
-    { id: 'p5', sku: 'YH-1005', name: '孔雀开屏 组合烟花', category: '组合烟花类', level: 'C级', spec: '25发/箱', unit: '箱', price: 168, cost: 120, safetyStock: 10, supplierId: 's2', note: '' },
-    { id: 'p6', sku: 'YH-1006', name: '满天星 组合烟花', category: '组合烟花类', level: 'C级', spec: '36发/箱', unit: '箱', price: 238, cost: 160, safetyStock: 8, supplierId: 's2', note: '' },
-    { id: 'p7', sku: 'YH-1007', name: '窜天猴 升空类', category: '升空类', level: 'C级', spec: '10支/捆', unit: '捆', price: 18, cost: 11, safetyStock: 40, supplierId: 's3', note: '' },
-    { id: 'p8', sku: 'YH-1008', name: '旋转风车', category: '旋转类', level: 'D级', spec: '12支/包', unit: '包', price: 12, cost: 7, safetyStock: 60, supplierId: 's3', note: '' },
-    { id: 'p9', sku: 'YH-1009', name: '小蜜蜂 旋转类', category: '旋转类', level: 'D级', spec: '10支/包', unit: '包', price: 8, cost: 5, safetyStock: 50, supplierId: 's3', note: '' },
-    { id: 'p10', sku: 'YH-1010', name: '礼花弹 3寸', category: '礼花弹类', level: 'B级', spec: '3寸 · 6发/箱', unit: '箱', price: 520, cost: 365, safetyStock: 5, supplierId: 's1', note: '专业燃放用' },
-    { id: 'p11', sku: 'YH-1011', name: '彩珠筒', category: '吐珠类', level: 'C级', spec: '50发/支', unit: '支', price: 25, cost: 16, safetyStock: 30, supplierId: 's2', note: '' },
-    { id: 'p12', sku: 'YH-1012', name: '电光花', category: '喷花类', level: 'D级', spec: '20支/盒', unit: '盒', price: 6, cost: 3.8, safetyStock: 100, supplierId: 's4', note: '' },
-    { id: 'p13', sku: 'YH-1013', name: '财神到 组合烟花', category: '组合烟花类', level: 'C级', spec: '48发/箱', unit: '箱', price: 318, cost: 215, safetyStock: 6, supplierId: 's1', note: '新春爆款' },
-    { id: 'p14', sku: 'YH-1014', name: '二踢脚', category: '升空类', level: 'C级', spec: '20支/捆', unit: '捆', price: 30, cost: 19, safetyStock: 25, supplierId: 's4', note: '' }
+    { id: 'p1', sku: 'YH-1001', name: '大地红鞭炮 2000响', category: '爆竹', level: 'C级', spec: '2000响/挂', unit: '挂', price: 38, cost: 27, safetyStock: 50, supplierId: 's1', note: '经典年货爆竹' },
+    { id: 'p2', sku: 'YH-1002', name: '特装大地红 5000响', category: '爆竹', level: 'C级', spec: '5000响/挂', unit: '挂', price: 78, cost: 53, safetyStock: 30, supplierId: 's1', note: '' },
+    { id: 'p3', sku: 'YH-1003', name: '仙女棒（手持喷花）', category: '烟花', level: 'D级', spec: '30cm · 20支/包', unit: '包', price: 15, cost: 9.5, safetyStock: 80, supplierId: 's1', note: '儿童可手持' },
+    { id: 'p4', sku: 'YH-1004', name: '加特林机枪烟花', category: '烟花', level: 'C级', spec: '100发/支', unit: '支', price: 45, cost: 31, safetyStock: 15, supplierId: 's2', note: '网红手持款' },
+    { id: 'p5', sku: 'YH-1005', name: '孔雀开屏 组合烟花', category: '组合烟花', level: 'C级', spec: '25发/箱', unit: '箱', price: 168, cost: 120, safetyStock: 10, supplierId: 's2', note: '' },
+    { id: 'p6', sku: 'YH-1006', name: '满天星 组合烟花', category: '组合烟花', level: 'C级', spec: '36发/箱', unit: '箱', price: 238, cost: 160, safetyStock: 8, supplierId: 's2', note: '' },
+    { id: 'p7', sku: 'YH-1007', name: '窜天猴 升空类', category: '烟花', level: 'C级', spec: '10支/捆', unit: '捆', price: 18, cost: 11, safetyStock: 40, supplierId: 's3', note: '' },
+    { id: 'p8', sku: 'YH-1008', name: '旋转风车', category: '烟花', level: 'D级', spec: '12支/包', unit: '包', price: 12, cost: 7, safetyStock: 60, supplierId: 's3', note: '' },
+    { id: 'p9', sku: 'YH-1009', name: '小蜜蜂 旋转类', category: '烟花', level: 'D级', spec: '10支/包', unit: '包', price: 8, cost: 5, safetyStock: 50, supplierId: 's3', note: '' },
+    { id: 'p10', sku: 'YH-1010', name: '礼花弹 3寸', category: '烟花', level: 'B级', spec: '3寸 · 6发/箱', unit: '箱', price: 520, cost: 365, safetyStock: 5, supplierId: 's1', note: '专业燃放用' },
+    { id: 'p11', sku: 'YH-1011', name: '彩珠筒', category: '烟花', level: 'C级', spec: '50发/支', unit: '支', price: 25, cost: 16, safetyStock: 30, supplierId: 's2', note: '' },
+    { id: 'p12', sku: 'YH-1012', name: '电光花', category: '烟花', level: 'D级', spec: '20支/盒', unit: '盒', price: 6, cost: 3.8, safetyStock: 100, supplierId: 's4', note: '' },
+    { id: 'p13', sku: 'YH-1013', name: '财神到 组合烟花', category: '组合烟花', level: 'C级', spec: '48发/箱', unit: '箱', price: 318, cost: 215, safetyStock: 6, supplierId: 's1', note: '新春爆款' },
+    { id: 'p14', sku: 'YH-1014', name: '二踢脚', category: '烟花', level: 'C级', spec: '20支/捆', unit: '捆', price: 30, cost: 19, safetyStock: 25, supplierId: 's4', note: '' }
   ];
 
   /* 入库：[daysAgo, productId, qty, 采购单价] —— 从早到晚 */
@@ -200,6 +214,7 @@
             if (p.costPiece === undefined || p.costPiece === null) {
               p.costPiece = round2(num(p.cost) / (num(p.pcsPerCase) || 1));
             }
+            p.category = normalizeCategory(p.category);
           });
           /* 防止新 SKU 与已有 YH-xxxx 撞号 */
           if (!d.seq) d.seq = {};
@@ -260,7 +275,7 @@
       id: uid('p'),
       sku: String(data.sku || '').trim() || nextSku(),
       name: name,
-      category: data.category || '其他',
+      category: normalizeCategory(data.category),
       level: LEVELS.indexOf(data.level) >= 0 ? data.level : 'C级',
       spec: String(data.spec || '').trim(),
       unit: data.unit || '件',
@@ -291,6 +306,7 @@
     ['sku', 'category', 'spec', 'unit', 'supplierId', 'note'].forEach(function (k) {
       if (data[k] !== undefined) p[k] = String(data[k]).trim();
     });
+    if (data.category !== undefined) p.category = normalizeCategory(data.category);
     if (data.level !== undefined) p.level = LEVELS.indexOf(data.level) >= 0 ? data.level : p.level;
     if (data.price !== undefined) p.price = round2(num(data.price));
     if (data.cost !== undefined) p.cost = round2(num(data.cost));
@@ -634,7 +650,7 @@
     var d = ensure();
     var map = {};
     d.products.forEach(function (p) {
-      var c = p.category || '其他';
+      var c = normalizeCategory(p.category);
       if (!map[c]) map[c] = { name: c, qty: 0, value: 0, count: 0 };
       map[c].qty += num(p.stock);
       map[c].value += num(p.stock) * num(p.cost);
@@ -703,6 +719,7 @@
     CATEGORIES: CATEGORIES,
     LEVELS: LEVELS,
     UNITS: UNITS,
+    normalizeCategory: normalizeCategory,
     reset: reset,
     today: today,
     // 产品 / 供应商

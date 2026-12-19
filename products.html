@@ -228,7 +228,7 @@
     document.getElementById('pfStockLabel').textContent = p ? '当前库存' : '初始库存';
     document.getElementById('pfSku').value = p ? p.sku : '';
     document.getElementById('pfName').value = p ? p.name : '';
-    document.getElementById('pfCategory').value = p ? (p.category || '其他') : Store.CATEGORIES[0];
+    document.getElementById('pfCategory').value = p ? Store.normalizeCategory(p.category) : Store.CATEGORIES[0];
     document.getElementById('pfLevel').value = p ? (p.level || 'C级') : 'C级';
     document.getElementById('pfSpec').value = p ? (p.spec || '') : '';
     document.getElementById('pfUnit').value = p ? (p.unit || '件') : '件';
@@ -424,7 +424,7 @@
             updated++;
           } else {
             Store.addProduct({
-              name: name, unit: '件', category: '其他', level: 'C级',
+              name: name, unit: '件', category: '烟花', level: 'C级',
               pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice,
               price: 0, stock: qty, safetyStock: 0
             });
