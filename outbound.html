@@ -62,6 +62,7 @@
               <input id="outNote" placeholder="选填">
             </div>
           </div>
+          <label class="check-line"><input type="checkbox" id="outGift"> 赠送产品（赠品，单价按 0 计）</label>
           <p class="small muted" id="outPreview">出库后库存：—</p>
           <div class="form-actions mt16">
             <button class="btn ghost" type="reset">重置</button>
@@ -118,6 +119,7 @@
   var outOperator = document.getElementById('outOperator');
   var outNote = document.getElementById('outNote');
   var outPreview = document.getElementById('outPreview');
+  var outGift = document.getElementById('outGift');
   var outSearch = document.getElementById('outSearch');
   var outTbody = document.getElementById('outTbody');
   var outStat = document.getElementById('outStat');
@@ -139,6 +141,7 @@
     var p = Store.getProduct(outProduct.value);
     var qty = Number(outQty.value) || 0;
     var price = Number(outPrice.value) || 0;
+    var gift = outGift.checked;
     if (!p) { outPreview.textContent = '出库后库存：—'; outPreview.style.color = ''; return; }
     if (qty <= 0) { outPreview.textContent = '当前库存：' + UI.numFmt(p.stock) + ' ' + p.unit + ' · 零售价 ' + UI.money(p.price); outPreview.style.color = ''; return; }
     if (qty > Number(p.stock)) {
@@ -146,17 +149,27 @@
       outPreview.style.color = 'var(--red-deep)';
       return;
     }
-    outPreview.textContent = '金额：' + UI.money(qty * price) + ' · 出库后库存：' + UI.numFmt(p.stock) + ' → ' + UI.numFmt(Number(p.stock) - qty) + ' ' + p.unit;
+    outPreview.textContent = (gift ? '赠品出库 · 金额 ¥0.00' : '金额：' + UI.money(qty * price)) + ' · 出库后库存：' + UI.numFmt(p.stock) + ' → ' + UI.numFmt(Number(p.stock) - qty) + ' ' + p.unit;
     outPreview.style.color = '';
   }
 
   outProduct.addEventListener('change', function () {
     var p = Store.getProduct(this.value);
-    if (p) outPrice.value = p.price || 0;
+    if (p && !outGift.checked) outPrice.value = p.price || 0;
     updatePreview();
   });
   outQty.addEventListener('input', updatePreview);
   outPrice.addEventListener('input', updatePreview);
+  outGift.addEventListener('change', function () {
+    outPrice.disabled = outGift.checked;
+    if (outGift.checked) {
+      outPrice.value = 0;
+    } else {
+      var p = Store.getProduct(outProduct.value);
+      if (p) outPrice.value = p.price || 0;
+    }
+    updatePreview();
+  });
 
   form.addEventListener('reset', function () {
     setTimeout(function () {
@@ -164,6 +177,8 @@
       outOperator.value = '管理员';
       outProduct.value = '';
       outPrice.value = 0;
+      outPrice.disabled = false;
+      outGift.checked = false;
       outPreview.textContent = '出库后库存：—';
     }, 0);
   });
@@ -171,20 +186,24 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     try {
+      var isGift = outGift.checked;
       var rec = Store.addOutbound({
         date: outDate.value || Store.today(),
         productId: outProduct.value,
         qty: Number(outQty.value) || 0,
-        unitPrice: Number(outPrice.value) || 0,
+        unitPrice: isGift ? 0 : (Number(outPrice.value) || 0),
+        isGift: isGift,
         recipient: outRecipient.value,
         purpose: outPurpose.value,
         operator: outOperator.value,
         note: outNote.value
       });
-      UI.toast('出库成功 · 单号 ' + rec.no + ' · 金额 ' + UI.money(rec.amount), 'ok');
+      UI.toast('出库成功' + (isGift ? '（赠品）' : '') + ' · 单号 ' + rec.no + ' · 金额 ' + UI.money(rec.amount), 'ok');
       var keepProduct = outProduct.value;
       outQty.value = '';
       outNote.value = '';
+      outGift.checked = false;
+      outPrice.disabled = false;
       fillProductSelect(keepProduct);
       var kp = Store.getProduct(keepProduct);
       if (kp) outPrice.value = kp.price || 0;
@@ -225,7 +244,7 @@
         return '<tr>' +
           '<td class="mono">' + esc(r.no) + (r.settleNo ? '<br><span class="sub">' + esc(r.settleNo) + '</span>' : '') + '</td>' +
           '<td class="mono">' + esc(r.date) + '</td>' +
-          '<td><span class="strong">' + esc(r.productName) + '</span><br><span class="sub mono">' + esc(r.sku || '') + '</span></td>' +
+          '<td><span class="strong">' + esc(r.productName) + '</span>' + (r.isGift ? ' <span class="gift-tag">赠品</span>' : '') + '<br><span class="sub mono">' + esc(r.sku || '') + '</span></td>' +
           '<td class="num strong">' + UI.numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
           '<td class="num">' + UI.money(r.unitPrice) + '</td>' +
           '<td class="num strong">' + UI.money(r.amount) + '</td>' +
@@ -266,6 +285,7 @@
       return {
         '单号': r.no, '日期': r.date, '产品': r.productName, '编号': r.sku || '',
         '数量': r.qty, '单位': p ? p.unit : '', '单价': r.unitPrice, '金额': r.amount,
+        '是否赠品': r.isGift ? '是' : '',
         '客户/购买人': r.recipient || '', '用途': r.purpose || '',
         '收款方式': r.payMethod || '', '结算单号': r.settleNo || '',
         '经办人': r.operator || '', '备注': r.note || ''

@@ -102,7 +102,7 @@
   UI.header('checkout');
   var esc = UI.esc;
 
-  var cart = {};              // productId -> qty
+  var cart = {};              // productId -> { qty, gift }
   var state = { q: '', cat: '' };
   var payMethod = '微信';
 
@@ -151,7 +151,7 @@
   }
 
   function cardHtml(p) {
-    var qty = cart[p.id] || 0;
+    var qty = cart[p.id] ? cart[p.id].qty : 0;
     var stock = Number(p.stock) || 0;
     var low = stock <= Number(p.safetyStock) || stock <= 0;
     return '<article class="ck-card' + (qty > 0 ? ' in-cart' : '') + '" data-id="' + esc(p.id) + '">' +
@@ -194,10 +194,11 @@
   function changeQty(id, delta) {
     var p = Store.getProduct(id);
     if (!p) return;
-    var cur = cart[id] || 0;
+    var cur = cart[id] ? cart[id].qty : 0;
     var next = Math.min(cur + delta, Number(p.stock));
     if (next <= 0) delete cart[id];
-    else cart[id] = next;
+    else if (cart[id]) cart[id].qty = next;
+    else cart[id] = { qty: next, gift: false };
   }
 
   /* ---------- 底部结算栏 ---------- */
@@ -206,8 +207,9 @@
     Object.keys(cart).forEach(function (id) {
       var p = Store.getProduct(id);
       if (!p) return;
-      count += cart[id];
-      total += cart[id] * Number(p.price || 0);
+      var it = cart[id];
+      count += it.qty;
+      if (!it.gift) total += it.qty * Number(p.price || 0);
     });
     return { count: count, total: Math.round(total * 100) / 100 };
   }
@@ -231,19 +233,22 @@
     cartList.innerHTML = ids.map(function (id) {
       var p = Store.getProduct(id);
       if (!p) return '';
-      var qty = cart[id];
-      var sub = Math.round(qty * Number(p.price) * 100) / 100;
+      var it = cart[id];
+      var qty = it.qty;
+      var gift = !!it.gift;
+      var sub = gift ? 0 : Math.round(qty * Number(p.price) * 100) / 100;
       return '<div class="cart-item" data-id="' + esc(id) + '">' +
         '<div class="ci-main">' +
-          '<div class="ci-name">' + esc(p.name) + '</div>' +
-          '<div class="ci-sub">' + UI.money(p.price) + ' × ' + qty + ' ' + esc(p.unit) + '</div>' +
+          '<div class="ci-name">' + esc(p.name) + (gift ? ' <span class="gift-tag">赠品</span>' : '') + '</div>' +
+          '<div class="ci-sub">' + (gift ? '赠品 · 原价 ' + UI.money(p.price) + ' × ' + qty : UI.money(p.price) + ' × ' + qty + ' ' + esc(p.unit)) + '</div>' +
+          '<button type="button" class="gift-btn' + (gift ? ' on' : '') + '" data-gift="' + esc(id) + '">' + (gift ? '取消赠品' : '设为赠品') + '</button>' +
         '</div>' +
         '<div class="qty-ctl">' +
           '<button type="button" data-step="-1" aria-label="减少">−</button>' +
           '<span class="qty-val">' + qty + '</span>' +
           '<button type="button" data-step="1" aria-label="增加"' + (qty >= Number(p.stock) ? ' disabled' : '') + '>＋</button>' +
         '</div>' +
-        '<div class="ci-amt">' + UI.money(sub) + '</div>' +
+        '<div class="ci-amt">' + (gift ? '¥0.00' : UI.money(sub)) + '</div>' +
         '</div>';
     }).join('');
     var s = cartStats();
@@ -252,6 +257,17 @@
   }
 
   cartList.addEventListener('click', function (e) {
+    var giftBtn = e.target.closest ? e.target.closest('[data-gift]') : null;
+    if (giftBtn) {
+      var gid = giftBtn.getAttribute('data-gift');
+      if (cart[gid]) {
+        cart[gid].gift = !cart[gid].gift;
+        renderCart();
+        renderBar();
+        syncCash();
+      }
+      return;
+    }
     var btn = e.target.closest ? e.target.closest('[data-step]') : null;
     if (!btn) return;
     var item = btn.closest('.cart-item');
@@ -323,7 +339,7 @@
     }
     var items = Object.keys(cart).map(function (id) {
       var p = Store.getProduct(id);
-      return { productId: id, qty: cart[id], unitPrice: p ? p.price : 0 };
+      return { productId: id, qty: cart[id].qty, unitPrice: p ? p.price : 0, isGift: !!cart[id].gift };
     });
     try {
       var settle = Store.settleCart({
@@ -348,7 +364,7 @@
         (settle.change ? ' · 找零 ' + UI.money(settle.change) : '');
       document.getElementById('rcItems').innerHTML =
         settle.items.map(function (it) {
-          return '<div class="rc-line"><span>' + esc(it.productName) + ' × ' + it.qty + '</span><span>' + UI.money(it.amount) + '</span></div>';
+          return '<div class="rc-line"><span>' + esc(it.productName) + (it.isGift ? ' <span class="gift-tag">赠品</span>' : '') + ' × ' + it.qty + '</span><span>' + UI.money(it.amount) + '</span></div>';
         }).join('') +
         '<div class="rc-total"><span>合计</span><span>' + UI.money(settle.totalAmount) + '</span></div>';
       UI.openDlg('okDlg');

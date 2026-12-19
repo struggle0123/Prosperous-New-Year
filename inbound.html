@@ -73,6 +73,8 @@
         <h2>入库记录</h2>
         <div class="btn-row">
           <input class="search" id="inSearch" placeholder="搜索 单号 / 产品 / 供应商" style="width:210px">
+          <button class="btn ghost small" id="inImportBtn" type="button">↑ 导入入库</button>
+          <button class="btn ghost small" id="inTplBtn" type="button">下载模板</button>
           <button class="btn ghost small" id="inExport" type="button">↓ 导出 Excel</button>
         </div>
       </div>
@@ -96,6 +98,7 @@
 </main>
 
 <footer class="site-footer" id="site-footer"></footer>
+<input type="file" id="inImportFile" accept=".xlsx,.xls,.csv" class="hidden">
 
 <script src="assets/js/store.js"></script>
 <script src="assets/js/common.js"></script>
@@ -252,6 +255,90 @@
   });
 
   inSearch.addEventListener('input', renderRecords);
+
+  /* ---------- 入库批量导入 ---------- */
+  document.getElementById('inTplBtn').addEventListener('click', function () {
+    if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
+    var rows = [{ '烟花名称': '（示例）大地红鞭炮 2000响', '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27 }];
+    var ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [26, 8, 10, 10, 10].map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '入库导入模板');
+    XLSX.writeFile(wb, '入库导入模板.xlsx');
+    UI.toast('已下载 入库导入模板.xlsx', 'ok');
+  });
+
+  var inImportFile = document.getElementById('inImportFile');
+  document.getElementById('inImportBtn').addEventListener('click', function () { inImportFile.click(); });
+
+  inImportFile.addEventListener('change', function () {
+    var f = inImportFile.files && inImportFile.files[0];
+    if (!f) return;
+    if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); inImportFile.value = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var imported = 0, created = 0, skipped = 0;
+      try {
+        var wb;
+        if (/\.csv$/i.test(f.name)) {
+          var bytes = new Uint8Array(ev.target.result);
+          var text = new TextDecoder('utf-8').decode(bytes);
+          if (text.indexOf('\uFFFD') >= 0) { try { text = new TextDecoder('gbk').decode(bytes); } catch (e2) {} }
+          text = text.replace(/^\uFEFF/, '');
+          wb = XLSX.read(text, { type: 'string' });
+        } else {
+          wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        }
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        var raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        raw.forEach(function (r) {
+          var n = {};
+          Object.keys(r).forEach(function (k) { n[String(k).trim().toLowerCase()] = String(r[k]).trim(); });
+          var name = n['烟花名称'] || n['名称'] || n['产品名称'] || n['name'] || '';
+          if (!name) { skipped++; return; }
+          var qty = Number(n['件数'] || n['数量'] || 0) || 0;
+          if (!(qty > 0)) { skipped++; return; }
+          var pcs = Number(n['每件几个'] || 0) || 0;
+          if (!(pcs > 0)) pcs = 1;
+          var casePrice = Number(n['整件单价'] || 0) || 0;
+          var piecePrice = Number(n['每个单价'] || 0) || 0;
+          if (!casePrice && piecePrice > 0) casePrice = Math.round(piecePrice * pcs * 100) / 100;
+          if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100) / 100;
+          if (!(casePrice > 0)) { skipped++; return; }
+
+          var all = Store.listProducts();
+          var hit = null;
+          for (var i = 0; i < all.length; i++) if (String(all[i].name).trim() === name) { hit = all[i]; break; }
+          if (!hit) {
+            hit = Store.addProduct({
+              name: name, unit: '件', category: '其他', level: 'C级',
+              pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice,
+              price: 0, stock: 0, safetyStock: 0
+            });
+            created++;
+          } else {
+            Store.updateProduct(hit.id, { pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice });
+          }
+          Store.addInbound({
+            date: Store.today(), productId: hit.id, qty: qty, unitPrice: casePrice,
+            operator: '管理员', note: 'Excel导入'
+          });
+          imported++;
+        });
+
+        UI.toast('导入完成：入库 ' + imported + ' 条，新建产品 ' + created + ' 个' + (skipped ? '，跳过 ' + skipped + ' 行' : ''), 'ok');
+        fillProductSelect();
+        renderRecords();
+        updatePreview();
+      } catch (err) {
+        UI.toast('导入失败：' + err.message, 'err');
+      }
+      inImportFile.value = '';
+    };
+    reader.onerror = function () { UI.toast('读取文件失败', 'err'); inImportFile.value = ''; };
+    reader.readAsArrayBuffer(f);
+  });
 
   /* ---------- 导出 ---------- */
   document.getElementById('inExport').addEventListener('click', function () {

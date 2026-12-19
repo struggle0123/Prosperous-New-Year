@@ -113,7 +113,7 @@
       outbound: [],
       settlements: [],
       adjustments: [],
-      seq: { inbound: 1, outbound: 1, sku: 1001, settle: 1 }
+      seq: { inbound: 1, outbound: 1, sku: 1015, settle: 1 }
     };
 
     var pmap = {};
@@ -194,6 +194,21 @@
         var d = JSON.parse(raw);
         if (d && d.v === 2 && Array.isArray(d.products)) {
           if (!Array.isArray(d.settlements)) d.settlements = [];
+          /* 兼容旧数据：补齐 每件几个 / 每个采购价 */
+          d.products.forEach(function (p) {
+            if (!(num(p.pcsPerCase) > 0)) p.pcsPerCase = 1;
+            if (p.costPiece === undefined || p.costPiece === null) {
+              p.costPiece = round2(num(p.cost) / (num(p.pcsPerCase) || 1));
+            }
+          });
+          /* 防止新 SKU 与已有 YH-xxxx 撞号 */
+          if (!d.seq) d.seq = {};
+          var maxSku = 1000;
+          d.products.forEach(function (p) {
+            var m = /^YH-(\d+)$/.exec(String(p.sku || ''));
+            if (m) maxSku = Math.max(maxSku, Number(m[1]));
+          });
+          if (!(Number(d.seq.sku) > maxSku)) d.seq.sku = maxSku + 1;
           return d;
         }
       }
@@ -251,6 +266,8 @@
       unit: data.unit || '件',
       price: round2(num(data.price)),
       cost: round2(num(data.cost)),
+      costPiece: round2(num(data.costPiece)),
+      pcsPerCase: num(data.pcsPerCase) > 0 ? num(data.pcsPerCase) : 1,
       stock: num(data.stock),
       safetyStock: num(data.safetyStock),
       supplierId: data.supplierId || '',
@@ -277,6 +294,8 @@
     if (data.level !== undefined) p.level = LEVELS.indexOf(data.level) >= 0 ? data.level : p.level;
     if (data.price !== undefined) p.price = round2(num(data.price));
     if (data.cost !== undefined) p.cost = round2(num(data.cost));
+    if (data.costPiece !== undefined) p.costPiece = round2(num(data.costPiece));
+    if (data.pcsPerCase !== undefined) p.pcsPerCase = num(data.pcsPerCase) > 0 ? num(data.pcsPerCase) : 1;
     if (data.stock !== undefined) p.stock = num(data.stock);
     if (data.safetyStock !== undefined) p.safetyStock = num(data.safetyStock);
     p.updatedAt = Date.now();
@@ -398,7 +417,8 @@
     var qty = num(data.qty);
     if (!(qty > 0)) throw new Error('出库数量必须大于 0');
     if (qty > num(p.stock)) throw new Error('库存不足：当前可用 ' + num(p.stock) + ' ' + (p.unit || ''));
-    var price = data.unitPrice !== undefined && data.unitPrice !== '' ? round2(num(data.unitPrice)) : round2(num(p.price));
+    var isGift = !!data.isGift;
+    var price = isGift ? 0 : (data.unitPrice !== undefined && data.unitPrice !== '' ? round2(num(data.unitPrice)) : round2(num(p.price)));
     if (price < 0) throw new Error('单价不能为负数');
     var rec = {
       id: uid('out'),
@@ -410,6 +430,7 @@
       qty: qty,
       unitPrice: price,
       amount: round2(qty * price),
+      isGift: isGift,
       recipient: String(data.recipient || '').trim(),
       purpose: String(data.purpose || '').trim(),
       payMethod: String(data.payMethod || '').trim(),
@@ -451,8 +472,9 @@
       var qty = num(it.qty);
       if (!(qty > 0)) throw new Error(p.name + ' 数量无效');
       if (qty > num(p.stock)) throw new Error(p.name + ' 库存不足（可用 ' + num(p.stock) + ' ' + p.unit + '）');
-      var price = it.unitPrice !== undefined && it.unitPrice !== '' ? round2(num(it.unitPrice)) : round2(num(p.price));
-      return { p: p, qty: qty, unitPrice: price, amount: round2(qty * price) };
+      var isGift = !!it.isGift;
+      var price = isGift ? 0 : (it.unitPrice !== undefined && it.unitPrice !== '' ? round2(num(it.unitPrice)) : round2(num(p.price)));
+      return { p: p, qty: qty, isGift: isGift, unitPrice: price, amount: round2(qty * price) };
     });
 
     var date = data.date || today();
@@ -483,6 +505,7 @@
         qty: it.qty,
         unitPrice: it.unitPrice,
         amount: it.amount,
+        isGift: it.isGift,
         recipient: customer,
         purpose: '销售出库',
         payMethod: payMethod,
@@ -504,7 +527,7 @@
       customer: customer,
       payMethod: payMethod,
       items: lines.map(function (it) {
-        return { productId: it.p.id, productName: it.p.name, sku: it.p.sku, qty: it.qty, unitPrice: it.unitPrice, amount: it.amount };
+        return { productId: it.p.id, productName: it.p.name, sku: it.p.sku, qty: it.qty, unitPrice: it.unitPrice, amount: it.amount, isGift: it.isGift };
       }),
       totalQty: totalQty,
       totalAmount: totalAmount,

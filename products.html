@@ -62,8 +62,10 @@
       <div class="field"><label>产品级别</label><select id="pfLevel"></select></div>
       <div class="field"><label>规格</label><input id="pfSpec" placeholder="如：2000响/挂"></div>
       <div class="field"><label>单位</label><select id="pfUnit"></select></div>
+      <div class="field"><label>每件几个</label><input id="pfPcs" type="number" step="1" min="1" value="1"></div>
       <div class="field"><label>零售单价（元）</label><input id="pfPrice" type="number" step="0.01" min="0" value="0"></div>
-      <div class="field"><label>采购价（元）</label><input id="pfCost" type="number" step="0.01" min="0" value="0"></div>
+      <div class="field"><label>整件采购价（元）</label><input id="pfCost" type="number" step="0.01" min="0" value="0"></div>
+      <div class="field"><label>每个采购价（元）</label><input id="pfCostPiece" type="number" step="0.01" min="0" value="0"></div>
       <div class="field"><label id="pfStockLabel">初始库存</label><input id="pfStock" type="number" step="1" min="0" value="0"></div>
       <div class="field"><label>安全库存</label><input id="pfSafety" type="number" step="1" min="0" value="0"></div>
       <div class="field full"><label>供应商 / 生产厂家</label><select id="pfSupplier"></select></div>
@@ -166,7 +168,7 @@
         '<span class="pcard-sku">' + esc(p.sku) + '</span></div>' +
       '<div class="pcard-body">' +
         '<h3>' + esc(p.name) + '</h3>' +
-        '<p class="pcard-spec">' + esc(p.spec || '—') + '</p>' +
+        '<p class="pcard-spec">' + esc(p.spec || '') + (p.pcsPerCase > 1 ? (p.spec ? ' · ' : '') + '每件 ' + UI.numFmt(p.pcsPerCase) + ' 个' : (!p.spec ? '—' : '')) + '</p>' +
         '<div class="pcard-stock"><span class="num">' + UI.numFmt(p.stock) + '</span>' +
           '<span class="unit">' + esc(p.unit) + '</span>' + UI.statusBadge(st) + '</div>' +
       '</div>' +
@@ -232,6 +234,8 @@
     document.getElementById('pfUnit').value = p ? (p.unit || '件') : '件';
     document.getElementById('pfPrice').value = p ? p.price : 0;
     document.getElementById('pfCost').value = p ? (p.cost || 0) : 0;
+    document.getElementById('pfCostPiece').value = p ? (p.costPiece || 0) : 0;
+    document.getElementById('pfPcs').value = p ? (p.pcsPerCase || 1) : 1;
     document.getElementById('pfStock').value = p ? p.stock : 0;
     document.getElementById('pfSafety').value = p ? p.safetyStock : 0;
     document.getElementById('pfSupplier').value = p ? (p.supplierId || '') : '';
@@ -252,6 +256,8 @@
       unit: document.getElementById('pfUnit').value,
       price: Number(document.getElementById('pfPrice').value) || 0,
       cost: Number(document.getElementById('pfCost').value) || 0,
+      costPiece: Number(document.getElementById('pfCostPiece').value) || 0,
+      pcsPerCase: Number(document.getElementById('pfPcs').value) || 1,
       stock: Number(document.getElementById('pfStock').value) || 0,
       safetyStock: Number(document.getElementById('pfSafety').value) || 0,
       supplierId: document.getElementById('pfSupplier').value,
@@ -346,25 +352,25 @@
   document.getElementById('exportBtn').addEventListener('click', function () {
     if (!requireXlsx()) return;
     var rows = Store.listProducts().map(function (p) {
-      var sup = p.supplierId ? Store.getSupplier(p.supplierId) : null;
       return {
-        '编号': p.sku, '名称': p.name, '类别': p.category, '级别': p.level, '规格': p.spec, '单位': p.unit,
-        '零售价': p.price, '采购价': p.cost, '库存': p.stock, '安全库存': p.safetyStock,
-        '供应商': sup ? sup.name : '', '备注': p.note
+        '烟花名称': p.name,
+        '件数': p.stock,
+        '每件几个': p.pcsPerCase || 1,
+        '整件单价': p.cost,
+        '每个单价': p.costPiece || 0
       };
     });
-    downloadXlsx(rows, '产品清单', '烟花产品清单_' + dateStamp() + '.xlsx', [12, 24, 12, 8, 18, 6, 10, 10, 8, 10, 24, 18]);
+    downloadXlsx(rows, '烟花产品清单', '烟花产品清单_' + dateStamp() + '.xlsx', [26, 8, 10, 10, 10]);
     UI.toast('已导出 烟花产品清单_' + dateStamp() + '.xlsx', 'ok');
   });
 
   document.getElementById('tplBtn').addEventListener('click', function () {
     if (!requireXlsx()) return;
     var rows = [{
-      '编号': 'YH-9001', '名称': '（示例）超大号礼花筒', '类别': '吐珠类', '级别': 'C级',
-      '规格': '30发/支', '单位': '支', '零售价': 35, '采购价': 22, '库存': 0, '安全库存': 10,
-      '供应商': '湖南省浏阳市花炮集团有限公司', '备注': '示例行，导入前请删除'
+      '烟花名称': '（示例）大地红鞭炮 2000响',
+      '件数': 5, '每件几个': 20, '整件单价': 540, '每个单价': 27
     }];
-    downloadXlsx(rows, '产品导入模板', '烟花产品导入模板.xlsx', [12, 26, 12, 8, 18, 6, 10, 10, 8, 10, 26, 20]);
+    downloadXlsx(rows, '产品导入模板', '烟花产品导入模板.xlsx', [26, 8, 10, 10, 10]);
     UI.toast('已下载 烟花产品导入模板.xlsx', 'ok');
   });
 
@@ -393,57 +399,40 @@
         }
         var ws = wb.Sheets[wb.SheetNames[0]];
         var raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
-        var added = 0, updated = 0, skipped = 0, newSup = 0;
-        var suppliers = Store.listSuppliers();
+        var added = 0, updated = 0, skipped = 0;
 
         raw.forEach(function (r) {
           var n = {};
           Object.keys(r).forEach(function (k) { n[String(k).trim().toLowerCase()] = String(r[k]).trim(); });
-          var sku = n['编号'] || n['sku'] || n['产品编号'] || '';
-          var name = n['名称'] || n['产品名称'] || n['name'] || '';
-          if (!name && !sku) { skipped++; return; }
-          var category = n['类别'] || n['分类'] || n['category'] || '其他';
-          if (Store.CATEGORIES.indexOf(category) < 0) category = '其他';
-          var level = n['级别'] || n['产品级别'] || n['level'] || 'C级';
-          if (Store.LEVELS.indexOf(level) < 0) level = 'C级';
-          var unit = n['单位'] || n['unit'] || '件';
-          var supName = n['供应商'] || n['生产厂家'] || n['厂家'] || n['supplier'] || '';
-          var supplierId = '';
-          if (supName) {
-            var hit = null;
-            for (var i = 0; i < suppliers.length; i++) if (suppliers[i].name === supName) { hit = suppliers[i]; break; }
-            if (!hit) { hit = Store.addSupplier({ name: supName }); suppliers.push(hit); newSup++; }
-            supplierId = hit.id;
-          }
-          var payload = {
-            sku: sku, name: name, category: category, level: level,
-            spec: n['规格'] || n['spec'] || '',
-            unit: unit,
-            price: Number(n['零售价'] || n['零售单价'] || n['售价'] || n['price']) || 0,
-            cost: Number(n['采购价'] || n['采购单价'] || n['进价'] || n['cost']) || 0,
-            stock: Number(n['库存'] || n['stock'] || 0) || 0,
-            safetyStock: Number(n['安全库存'] || n['safetystock'] || 0) || 0,
-            supplierId: supplierId,
-            note: n['备注'] || n['note'] || ''
-          };
-          if (!payload.name) { skipped++; return; }
+          var name = n['烟花名称'] || n['名称'] || n['产品名称'] || n['name'] || '';
+          if (!name) { skipped++; return; }
+          var qty = Number(n['件数'] || n['库存'] || n['数量'] || 0) || 0;
+          var pcs = Number(n['每件几个'] || 0) || 0;
+          if (!(pcs > 0)) pcs = 1;
+          var casePrice = Number(n['整件单价'] || n['采购价'] || 0) || 0;
+          var piecePrice = Number(n['每个单价'] || 0) || 0;
+          if (!casePrice && piecePrice > 0) casePrice = Math.round(piecePrice * pcs * 100) / 100;
+          if (!piecePrice && casePrice > 0) piecePrice = Math.round(casePrice / pcs * 100) / 100;
 
+          var all = Store.listProducts();
           var existing = null;
-          if (sku) {
-            var all = Store.listProducts();
-            for (var j = 0; j < all.length; j++) if (all[j].sku === sku) { existing = all[j]; break; }
+          for (var j = 0; j < all.length; j++) {
+            if (String(all[j].name).trim() === name) { existing = all[j]; break; }
           }
           if (existing) {
-            Store.updateProduct(existing.id, payload);
+            Store.updateProduct(existing.id, { pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice, stock: qty });
             updated++;
           } else {
-            Store.addProduct(payload);
+            Store.addProduct({
+              name: name, unit: '件', category: '其他', level: 'C级',
+              pcsPerCase: pcs, cost: casePrice, costPiece: piecePrice,
+              price: 0, stock: qty, safetyStock: 0
+            });
             added++;
           }
         });
 
         UI.toast('导入完成：新增 ' + added + ' 个，更新 ' + updated + ' 个' +
-          (newSup ? '，新建供应商 ' + newSup + ' 家' : '') +
           (skipped ? '，跳过 ' + skipped + ' 行' : ''), 'ok');
         render();
       } catch (err) {
