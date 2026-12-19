@@ -15,7 +15,7 @@
     <div>
       <div class="eyebrow">Analytics · 统计报表</div>
       <h1>统计报表</h1>
-      <p class="page-desc">按时间区间查看采购与销售趋势、分类库存结构、销售排行与供应商供货金额。</p>
+      <p class="page-desc">按时间区间查看采购与销售趋势、分类库存结构与销售排行。</p>
     </div>
     <div class="head-aside">
       <span class="date-chip" data-today></span>
@@ -44,10 +44,6 @@
     <div class="card">
       <div class="card-head"><h2>销售排行 Top 8</h2><span class="hint" id="topHint"></span></div>
       <div class="card-body"><div class="chart-box tall"><canvas id="topChart"></canvas></div></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h2>供应商供货金额</h2><span class="hint" id="supHint"></span></div>
-      <div class="card-body"><div class="chart-box tall"><canvas id="supChart"></canvas></div></div>
     </div>
   </section>
 
@@ -108,7 +104,6 @@
     ChartLine(t);
     renderCategory();
     renderTop();
-    renderSupplier();
     renderCategoryTable();
   }
 
@@ -136,15 +131,6 @@
     document.getElementById('topHint').textContent = '近 ' + state.days + ' 天累计销售额';
     Charts.hbar(document.getElementById('topChart'), {
       items: top.map(function (x, i) { return { label: x.name, value: x.amount, color: Charts.palette(i) }; }),
-      valueFmt: compactMoney
-    });
-  }
-
-  function renderSupplier() {
-    var sup = Store.supplierInbound(state.days).slice(0, 8);
-    document.getElementById('supHint').textContent = '近 ' + state.days + ' 天累计入库金额';
-    Charts.hbar(document.getElementById('supChart'), {
-      items: sup.map(function (x, i) { return { label: x.name, value: x.amount, color: Charts.palette(i) }; }),
       valueFmt: compactMoney
     });
   }

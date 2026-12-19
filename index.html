@@ -63,7 +63,7 @@
         <a class="quick-tile" href="inbound.html">
           <span class="q-k">MODULE 02</span>
           <span class="q-t">进货入库</span>
-          <span class="q-d">登记厂家到货，自动累加库存</span>
+          <span class="q-d">登记进货到货，自动累加库存</span>
         </a>
         <a class="quick-tile" href="outbound.html">
           <span class="q-k">MODULE 03</span>
@@ -193,7 +193,7 @@
 
   document.getElementById('resetEmptyLink').addEventListener('click', function (e) {
     e.preventDefault();
-    if (confirm('确定清空本机全部数据吗？\n清空后产品、供应商、出入库记录全部为空，可从零开始导入自己的数据。该操作不可撤销。')) {
+    if (confirm('确定清空本机全部数据吗？\n清空后产品、出入库记录、收支明细全部为空，可从零开始导入自己的数据。该操作不可撤销。')) {
       Store.resetEmpty();
       UI.toast('已清空为空库', 'ok');
       render();

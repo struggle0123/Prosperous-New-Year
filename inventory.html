@@ -217,16 +217,15 @@
     if (!window.XLSX) { UI.toast('Excel 组件未加载', 'err'); return; }
     var rows = Store.inventoryRows().slice().sort(function (a, b) { return a.p.sku < b.p.sku ? -1 : 1; }).map(function (row) {
       var p = row.p;
-      var sup = p.supplierId ? Store.getSupplier(p.supplierId) : null;
       return {
         '编号': p.sku, '名称': p.name, '类别': p.category, '级别': p.level, '规格': p.spec, '单位': p.unit,
         '库存': p.stock, '安全库存': p.safetyStock, '状态': row.st.label,
         '采购价': p.cost, '库存成本': row.value,
-        '供应商': sup ? sup.name : '', '最近入库': p.lastInboundAt || ''
+        '最近入库': p.lastInboundAt || ''
       };
     });
     var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [12, 26, 10, 8, 18, 6, 8, 10, 10, 10, 12, 24, 12].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [12, 26, 10, 8, 18, 6, 8, 10, 10, 10, 12, 12].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '库存台账');
     XLSX.writeFile(wb, '烟花库存台账_' + Store.today().replace(/-/g, '') + '.xlsx');

@@ -47,10 +47,6 @@
             </div>
           </div>
           <div class="field">
-            <label>供应商 / 生产厂家</label>
-            <select id="inSupplier"></select>
-          </div>
-          <div class="field">
             <label>经办人</label>
             <input id="inOperator" value="管理员">
           </div>
@@ -72,7 +68,7 @@
       <div class="card-head">
         <h2>入库记录</h2>
         <div class="btn-row">
-          <input class="search" id="inSearch" placeholder="搜索 单号 / 产品 / 供应商" style="width:210px">
+          <input class="search" id="inSearch" placeholder="搜索 单号 / 产品" style="width:200px">
           <button class="btn ghost small" id="inImportBtn" type="button">↑ 导入入库</button>
           <button class="btn ghost small" id="inTplBtn" type="button">下载模板</button>
           <button class="btn ghost small" id="inExport" type="button">↓ 导出 Excel</button>
@@ -85,7 +81,7 @@
               <tr>
                 <th>单号</th><th>日期</th><th>产品</th>
                 <th class="num">数量</th><th class="num">单价</th><th class="num">金额</th>
-                <th>供应商</th><th>经办人</th><th>备注</th><th></th>
+                <th>经办人</th><th>备注</th><th></th>
               </tr>
             </thead>
             <tbody id="inTbody"></tbody>
@@ -112,7 +108,6 @@
   var inProduct = document.getElementById('inProduct');
   var inQty = document.getElementById('inQty');
   var inPrice = document.getElementById('inPrice');
-  var inSupplier = document.getElementById('inSupplier');
   var inOperator = document.getElementById('inOperator');
   var inNote = document.getElementById('inNote');
   var inPreview = document.getElementById('inPreview');
@@ -133,16 +128,6 @@
     if (prev) inProduct.value = prev;
   }
 
-  function fillSupplierSelect(keepValue) {
-    var prev = keepValue !== undefined ? keepValue : inSupplier.value;
-    var opts = '<option value="">未指定</option>';
-    Store.listSuppliers().forEach(function (s) {
-      opts += '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
-    });
-    inSupplier.innerHTML = opts;
-    if (prev) inSupplier.value = prev;
-  }
-
   function updatePreview() {
     var p = Store.getProduct(inProduct.value);
     var qty = Number(inQty.value) || 0;
@@ -156,7 +141,6 @@
     var p = Store.getProduct(this.value);
     if (p) {
       inPrice.value = p.cost || 0;
-      inSupplier.value = p.supplierId || '';
     }
     updatePreview();
   });
@@ -168,7 +152,6 @@
       inDate.value = Store.today();
       inOperator.value = '管理员';
       inProduct.value = '';
-      inSupplier.value = '';
       inPreview.textContent = '金额：—';
     }, 0);
   });
@@ -181,7 +164,6 @@
         productId: inProduct.value,
         qty: Number(inQty.value) || 0,
         unitPrice: Number(inPrice.value) || 0,
-        supplierId: inSupplier.value,
         operator: inOperator.value,
         note: inNote.value
       });
@@ -206,7 +188,7 @@
     });
     if (!q) return list;
     return list.filter(function (r) {
-      return [r.no, r.productName, r.sku, r.supplierName, r.operator, r.note].join(' ').toLowerCase().indexOf(q) >= 0;
+      return [r.no, r.productName, r.sku, r.operator, r.note].join(' ').toLowerCase().indexOf(q) >= 0;
     });
   }
 
@@ -216,7 +198,7 @@
     list.forEach(function (r) { totalQty += Number(r.qty) || 0; totalAmt += Number(r.amount) || 0; });
 
     if (!list.length) {
-      inTbody.innerHTML = '<tr><td colspan="10"><div class="empty">暂无入库记录</div></td></tr>';
+      inTbody.innerHTML = '<tr><td colspan="9"><div class="empty">暂无入库记录</div></td></tr>';
     } else {
       inTbody.innerHTML = list.map(function (r) {
         var p = Store.getProduct(r.productId);
@@ -228,7 +210,6 @@
           '<td class="num">' + UI.numFmt(r.qty) + ' ' + esc(unit) + '</td>' +
           '<td class="num">' + UI.money(r.unitPrice) + '</td>' +
           '<td class="num strong">' + UI.money(r.amount) + '</td>' +
-          '<td>' + esc(r.supplierName || '—') + '</td>' +
           '<td>' + esc(r.operator || '—') + '</td>' +
           '<td class="sub">' + esc(r.note || '—') + '</td>' +
           '<td><button class="btn danger small" data-undo="' + esc(r.id) + '" type="button">撤销</button></td>' +
@@ -362,11 +343,11 @@ var unitIn = n['单位'] || '';
       return {
         '单号': r.no, '日期': r.date, '产品': r.productName, '编号': r.sku || '',
         '数量': r.qty, '单位': p ? p.unit : '', '单价': r.unitPrice, '金额': r.amount,
-        '供应商': r.supplierName || '', '经办人': r.operator || '', '备注': r.note || ''
+        '经办人': r.operator || '', '备注': r.note || ''
       };
     });
     var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [10, 12, 26, 12, 8, 6, 10, 12, 24, 10, 18].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [10, 12, 26, 12, 8, 6, 10, 12, 10, 18].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '入库记录');
     XLSX.writeFile(wb, '入库记录_' + Store.today().replace(/-/g, '') + '.xlsx');
@@ -374,14 +355,12 @@ var unitIn = n['单位'] || '';
   });
 
   /* ---------- 初始渲染 ---------- */
-  fillSupplierSelect('');
   fillProductSelect('');
   var pre = UI.param('product');
   if (pre && Store.getProduct(pre)) {
     inProduct.value = pre;
     var pp = Store.getProduct(pre);
     inPrice.value = pp.cost || 0;
-    inSupplier.value = pp.supplierId || '';
   }
   updatePreview();
   renderRecords();
