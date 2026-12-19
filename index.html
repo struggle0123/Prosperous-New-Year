@@ -30,7 +30,7 @@
 
   <section class="kpi-row c5">
     <div class="kpi"><div class="kpi-label">库存总量</div><div class="kpi-value" id="kpiStock">0</div><div class="kpi-sub">当前库存合计</div></div>
-    <div class="kpi k-green"><div class="kpi-label">库存成本</div><div class="kpi-value" id="kpiStockCost">¥0.00</div><div class="kpi-sub">按采购价估算</div></div>
+    <div class="kpi k-green"><div class="kpi-label">总支出</div><div class="kpi-value" id="kpiTotalExpense">¥0.00</div><div class="kpi-sub">采买支出 + 其他开支</div></div>
     <div class="kpi"><div class="kpi-label">采买支出</div><div class="kpi-value" id="kpiPurchase">¥0.00</div><div class="kpi-sub">累计采买金额</div></div>
     <div class="kpi k-amber"><div class="kpi-label">零售收入</div><div class="kpi-value" id="kpiSale">¥0.00</div><div class="kpi-sub">累计卖出金额</div></div>
     <div class="kpi k-red"><div class="kpi-label">其他开支</div><div class="kpi-value" id="kpiExpense">¥0.00</div><div class="kpi-sub">油费、吃饭等</div></div>
@@ -269,7 +269,7 @@
   function renderKpis() {
     var s = Store.summary();
     $('kpiStock').textContent = numFmt(s.totalStock);
-    $('kpiStockCost').textContent = money(s.stockCost);
+    $('kpiTotalExpense').textContent = money(s.purchaseTotal + s.expenseTotal);
     $('kpiPurchase').textContent = money(s.purchaseTotal);
     $('kpiSale').textContent = money(s.saleTotal);
     $('kpiExpense').textContent = money(s.expenseTotal);
