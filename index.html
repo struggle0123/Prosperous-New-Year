@@ -192,9 +192,13 @@
     </div>
   </section>
 
-  <p class="small muted mt16" style="text-align:center">
-    数据保存在当前浏览器（localStorage） · <a href="#" id="resetLink">恢复默认数据</a> · <a href="#" id="resetEmptyLink">清空为空库</a>
-  </p>
+<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:14px">
+      <button class="btn primary small" id="importExcelBtn" type="button">↑ 导入 Excel（四表覆盖）</button>
+    </div>
+    <p class="small muted mt16" style="text-align:center">
+      数据保存在当前浏览器（localStorage） · <a href="#" id="resetLink">恢复默认数据</a> · <a href="#" id="resetEmptyLink">清空为空库</a>
+    </p>
+    <input type="file" id="importExcelFile" accept=".xlsx,.xls" class="hidden">
 </main>
 
 <footer class="site-footer">
@@ -229,6 +233,7 @@
 </dialog>
 
 <script src="assets/js/store.js"></script>
+<script src="assets/vendor/xlsx.full.min.js"></script>
 <script>
 (function () {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -834,6 +839,116 @@
       toast('已清空为空库', 'ok');
       renderAll();
     }
+  });
+
+  /* ---------- Excel 四表导入（覆盖） ---------- */
+  var excelFile = $('importExcelFile');
+  $('importExcelBtn').addEventListener('click', function () { excelFile.click(); });
+
+  function normKey(k) { return String(k || '').trim(); }
+
+  excelFile.addEventListener('change', function () {
+    var f = excelFile.files && excelFile.files[0];
+    if (!f) return;
+    if (!window.XLSX) { toast('Excel 组件未加载，请刷新页面重试', 'err'); excelFile.value = ''; return; }
+
+    function cellVal(r, keys) {
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        for (var name in r) {
+          if (normKey(name) === k) return r[name];
+        }
+      }
+      return '';
+    }
+    function rowsOf(wb, names) {
+      for (var i = 0; i < names.length; i++) {
+        if (wb.SheetNames.indexOf(names[i]) >= 0) {
+          return XLSX.utils.sheet_to_json(wb.Sheets[names[i]], { defval: '' });
+        }
+      }
+      return [];
+    }
+
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      try {
+        var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        var pRaw = rowsOf(wb, ['库存', '库存明细', '产品']);
+        var inRaw = rowsOf(wb, ['进货入库', '采买', '入库']);
+        var outRaw = rowsOf(wb, ['零售卖出', '卖出', '出库']);
+        var expRaw = rowsOf(wb, ['其他开支', '开支']);
+
+        if (!pRaw.length && !inRaw.length && !outRaw.length && !expRaw.length) {
+          toast('未识别到数据，请确认 Excel 含「库存/进货入库/零售卖出/其他开支」四个工作表', 'err');
+          excelFile.value = '';
+          return;
+        }
+
+        var products = pRaw.map(function (r) {
+          return {
+            sku: cellVal(r, ['产品编号', '编号', 'sku']),
+            name: cellVal(r, ['产品名称', '名称', 'name']),
+            category: cellVal(r, ['类别', '分类']),
+            stock: cellVal(r, ['库存数量', '库存', 'stock']),
+            unit: cellVal(r, ['单位', 'unit']),
+            pcs: cellVal(r, ['每件几个', '件装数']),
+            cost: cellVal(r, ['采购价', '采购价(整件)', '整件单价']),
+            price: cellVal(r, ['零售价', '售价']),
+            note: cellVal(r, ['备注', 'note'])
+          };
+        });
+        var purchases = inRaw.map(function (r) {
+          return {
+            no: cellVal(r, ['单号', '采购单号']),
+            date: cellVal(r, ['日期', '入库日期']),
+            name: cellVal(r, ['产品名称', '名称', '产品']),
+            qty: cellVal(r, ['数量', '件数']),
+            unit: cellVal(r, ['录入单位', '单位']),
+            qtyTotal: cellVal(r, ['入库个数', '换算个数']),
+            price: cellVal(r, ['单价', '采购单价']),
+            amount: cellVal(r, ['金额', '合计']),
+            note: cellVal(r, ['备注'])
+          };
+        });
+        var sales = outRaw.map(function (r) {
+          return {
+            no: cellVal(r, ['单号', '出库单号']),
+            settleNo: cellVal(r, ['结算单号']),
+            date: cellVal(r, ['日期']),
+            name: cellVal(r, ['产品名称', '名称', '产品']),
+            qty: cellVal(r, ['数量']),
+            price: cellVal(r, ['单价', '售价']),
+            amount: cellVal(r, ['金额']),
+            gift: cellVal(r, ['赠品', '是否赠品']),
+            note: cellVal(r, ['备注'])
+          };
+        });
+        var expenses = expRaw.map(function (r) {
+          return {
+            date: cellVal(r, ['日期']),
+            category: cellVal(r, ['类别', '项目']),
+            amount: cellVal(r, ['金额']),
+            note: cellVal(r, ['备注'])
+          };
+        });
+
+        if (!confirm('确定用 Excel 覆盖当前数据吗？\n将导入：产品 ' + products.length + '、进货 ' + purchases.length +
+          '、卖出 ' + sales.length + '、开支 ' + expenses.length + ' 条。\n当前浏览器里的数据会被全部替换。')) {
+          excelFile.value = '';
+          return;
+        }
+
+        var res = Store.importAll({ products: products, purchases: purchases, sales: sales, expenses: expenses });
+        toast('导入完成：产品 ' + res.products + '、进货 ' + res.inbound + '、卖出 ' + res.outbound + '、开支 ' + res.expenses, 'ok');
+        renderAll();
+      } catch (err) {
+        toast('导入失败：' + err.message, 'err');
+      }
+      excelFile.value = '';
+    };
+    reader.onerror = function () { toast('读取文件失败', 'err'); excelFile.value = ''; };
+    reader.readAsArrayBuffer(f);
   });
 
   /* ---------- 总渲染 ---------- */

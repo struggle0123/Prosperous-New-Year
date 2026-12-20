@@ -234,6 +234,123 @@
     return db;
   }
 
+  /** 按 Excel 四表整体覆盖导入：products/purchases/sales/expenses */
+  function importAll(data) {
+    var products = data.products || [];
+    var purchases = data.purchases || [];
+    var sales = data.sales || [];
+    var expenses = data.expenses || [];
+    var d = ensure();
+
+    var maxSku = 1000;
+    var productsOut = products.map(function (x) {
+      var sku = String(x.sku || '').trim();
+      var m = /^YH-(\d+)$/.exec(sku);
+      if (m) maxSku = Math.max(maxSku, Number(m[1]));
+      var pcs = num(x.pcs) > 0 ? num(x.pcs) : 1;
+      var cost = round2(num(x.cost));
+      return {
+        id: uid('p'),
+        sku: sku || ('YH-' + pad(++maxSku, 4)),
+        name: String(x.name || '').trim() || '未命名',
+        category: String(x.category || '烟花').trim() || '烟花',
+        level: 'C级', spec: '',
+        unit: String(x.unit || '个').trim() || '个',
+        price: round2(num(x.price)),
+        cost: cost,
+        costPiece: pcs > 1 ? round2(cost / pcs) : cost,
+        pcsPerCase: pcs,
+        stock: num(x.stock),
+        safetyStock: 0, supplierId: '',
+        note: String(x.note || '').trim(),
+        createdAt: Date.now(), updatedAt: Date.now()
+      };
+    });
+    var idBySku = {};
+    productsOut.forEach(function (p) { idBySku[p.sku] = p.id; });
+    var idByName = {};
+    productsOut.forEach(function (p) { if (!idByName[p.name]) idByName[p.name] = p.id; });
+
+    var maxIn = 0, maxOut = 0, maxSet = 0;
+    var inboundOut = purchases.map(function (r) {
+      var m = /^RK-(\d+)$/.exec(String(r.no || ''));
+      if (m) maxIn = Math.max(maxIn, Number(m[1]));
+      var qty = num(r.qty);
+      var unit = String(r.unit || '').trim();
+      var qtyTotal = num(r.qtyTotal) || qty;
+      var price = round2(num(r.price));
+      var amount = round2(num(r.amount) || qty * price);
+      return {
+        id: uid('in'), no: String(r.no || '').trim() || 'RK-0001',
+        date: String(r.date || today()).slice(0, 10),
+        productId: idByName[String(r.name || '').trim()] || idBySku[String(r.sku || '').trim()] || '',
+        productName: String(r.name || '').trim(), sku: String(r.sku || '').trim(),
+        qty: qty, unit: unit, qtyTotal: qtyTotal, unitPrice: price, amount: amount,
+        operator: '管理员', note: String(r.note || '').trim(), createdAt: Date.now()
+      };
+    });
+
+    var settleIds = {};
+    var outboundOut = sales.map(function (r) {
+      var m = /^CK-(\d+)$/.exec(String(r.no || ''));
+      if (m) maxOut = Math.max(maxOut, Number(m[1]));
+      var settleNo = String(r.settleNo || '').trim();
+      if (settleNo) {
+        var sm = /^XS-(\d+)$/.exec(settleNo);
+        if (sm) maxSet = Math.max(maxSet, Number(sm[1]));
+        if (!settleIds[settleNo]) settleIds[settleNo] = [];
+      }
+      var qty = num(r.qty);
+      var price = round2(num(r.price));
+      var rec = {
+        id: uid('out'), no: String(r.no || '').trim() || 'CK-0001',
+        date: String(r.date || today()).slice(0, 10),
+        productId: idByName[String(r.name || '').trim()] || '',
+        productName: String(r.name || '').trim(), sku: '',
+        qty: qty, unitPrice: price, amount: round2(num(r.amount) || qty * price),
+        isGift: String(r.gift || '否').trim() === '是',
+        recipient: '', purpose: '', payMethod: '', settleNo: settleNo,
+        operator: '管理员', note: String(r.note || '').trim(), createdAt: Date.now()
+      };
+      if (settleNo) settleIds[settleNo].push(rec);
+      return rec;
+    });
+
+    var settlementsOut = Object.keys(settleIds).map(function (no) {
+      var items = settleIds[no];
+      return {
+        id: uid('stl'), no: no, date: items[0].date,
+        items: items.map(function (x) {
+          return { productId: x.productId, productName: x.productName, sku: x.sku, qty: x.qty, unitPrice: x.unitPrice, amount: x.amount, isGift: x.isGift };
+        }),
+        total: round2(items.reduce(function (s, x) { return s + num(x.amount); }, 0)),
+        note: items[0].note || '', createdAt: Date.now()
+      };
+    });
+
+    var financeOut = expenses.map(function (r) {
+      return {
+        id: uid('fin'), date: String(r.date || today()).slice(0, 10), type: '支出',
+        category: String(r.category || '其他').trim() || '其他',
+        amount: round2(num(r.amount)), note: String(r.note || '').trim(),
+        operator: '管理员', createdAt: Date.now()
+      };
+    });
+
+    d.products = productsOut;
+    d.inbound = inboundOut;
+    d.outbound = outboundOut;
+    d.settlements = settlementsOut;
+    d.finance = financeOut;
+    d.adjustments = [];
+    d.seq = {
+      inbound: maxIn + 1, outbound: maxOut + 1,
+      sku: maxSku + 1, settle: maxSet + 1
+    };
+    persist();
+    return { products: productsOut.length, inbound: inboundOut.length, outbound: outboundOut.length, expenses: financeOut.length };
+  }
+
   /* ---------------- 产品 ---------------- */
   function listProducts() { return ensure().products.slice(); }
   function getProduct(id) {
@@ -575,6 +692,7 @@
     today: today,
     reset: reset,
     resetEmpty: resetEmpty,
+    importAll: importAll,
     // 产品
     listProducts: listProducts,
     getProduct: getProduct,
