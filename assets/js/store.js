@@ -199,6 +199,29 @@
 
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ }
+    /* 云端保存钩子：简易版接入 Cloudflare 后由页面注入 */
+    if (typeof window !== 'undefined' && typeof window.__remoteSave === 'function') {
+      try { window.__remoteSave(db); } catch (e) { /* ignore */ }
+    }
+  }
+
+  /** 用云端数据替换本机数据（结构校验 + 兜底字段） */
+  function loadFromRemote(obj) {
+    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.products)) return false;
+    db = obj;
+    if (db.v !== 2) db.v = 2;
+    ['suppliers', 'inbound', 'outbound', 'settlements', 'finance', 'adjustments'].forEach(function (k) {
+      if (!Array.isArray(db[k])) db[k] = [];
+    });
+    if (!db.seq || typeof db.seq !== 'object') db.seq = { inbound: 1, outbound: 1, sku: 1001, settle: 1 };
+    persist();
+    return true;
+  }
+
+  /** 当前整份数据的快照（推送到云端用） */
+  function snapshot() {
+    ensure();
+    return JSON.parse(JSON.stringify(db));
   }
 
   function loadDb() {
@@ -692,6 +715,9 @@
     today: today,
     reset: reset,
     resetEmpty: resetEmpty,
+    importAll: importAll,
+    loadFromRemote: loadFromRemote,
+    snapshot: snapshot,
     importAll: importAll,
     // 产品
     listProducts: listProducts,

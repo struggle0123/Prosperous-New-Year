@@ -966,6 +966,38 @@
   }
 
   renderAll();
+
+  /* ---------- 云端同步（Cloudflare D1，可选） ----------
+     有 /api/state 接口时：打开页面先从云端载入数据，之后每次改动自动保存回云端。
+     没有接口（本地预览）时：静默降级，继续用 localStorage。 */
+  var cloud = { timer: null };
+  function pushRemote() {
+    if (!cloud.ready) return;
+    if (cloud.timer) clearTimeout(cloud.timer);
+    cloud.timer = setTimeout(function () {
+      fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-key': '2026' },
+        body: JSON.stringify({ data: Store.snapshot() })
+      }).catch(function () {});
+    }, 900);
+  }
+  window.__remoteSave = function () { pushRemote(); };
+
+  fetch('/api/state', { headers: { 'x-key': '2026' } })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (res && res.ok && res.data) {
+        Store.loadFromRemote(res.data);
+        renderAll();
+      } else {
+        pushRemote(); /* 云端为空：把当前默认数据推上去 */
+      }
+      cloud.ready = true;
+    })
+    .catch(function () {
+      /* 本地预览没有接口：静默降级 */
+    });
 })();
 </script>
 </body>
