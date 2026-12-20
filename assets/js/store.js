@@ -24,7 +24,7 @@
 
   /* ---------------- 默认数据（来自《汇总进货清单》：10月1日 / 10月2日 / 12月4日） ---------------- */
   var SEED_PRODUCTS = [
-    { id: 'p1', sku: 'YH-1001', name: '30公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '个', price: 0, cost: 80, costPiece: 7.27, pcsPerCase: 11, stock: 44, safetyStock: 0, supplierId: '', note: '' },
+    { id: 'p1', sku: 'YH-1001', name: '30公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '个', price: 0, cost: 80, costPiece: 7.27, pcsPerCase: 11, stock: 46, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p2', sku: 'YH-1002', name: '50公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '件', price: 0, cost: 106, costPiece: 106, pcsPerCase: 1, stock: 7, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p3', sku: 'YH-1003', name: '60公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '件', price: 0, cost: 140, costPiece: 28, pcsPerCase: 1, stock: 10, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p4', sku: 'YH-1004', name: '狼吼火箭', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 100, costPiece: 8.4, pcsPerCase: 12, stock: 12, safetyStock: 0, supplierId: '', note: '' },
