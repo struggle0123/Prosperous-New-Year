@@ -25,8 +25,8 @@
   /* ---------------- 默认数据（来自《汇总进货清单》：10月1日 / 10月2日 / 12月4日） ---------------- */
   var SEED_PRODUCTS = [
     { id: 'p1', sku: 'YH-1001', name: '30公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '个', price: 0, cost: 80, costPiece: 7.27, pcsPerCase: 11, stock: 46, safetyStock: 0, supplierId: '', note: '' },
-    { id: 'p2', sku: 'YH-1002', name: '50公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '件', price: 0, cost: 106, costPiece: 106, pcsPerCase: 1, stock: 7, safetyStock: 0, supplierId: '', note: '' },
-    { id: 'p3', sku: 'YH-1003', name: '60公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '件', price: 0, cost: 140, costPiece: 28, pcsPerCase: 1, stock: 10, safetyStock: 0, supplierId: '', note: '' },
+    { id: 'p2', sku: 'YH-1002', name: '50公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '个', price: 0, cost: 106, costPiece: 17.67, pcsPerCase: 6, stock: 42, safetyStock: 0, supplierId: '', note: '' },
+    { id: 'p3', sku: 'YH-1003', name: '60公分鞭炮', category: '鞭炮', level: 'C级', spec: '', unit: '个', price: 0, cost: 140, costPiece: 28, pcsPerCase: 5, stock: 50, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p4', sku: 'YH-1004', name: '狼吼火箭', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 100, costPiece: 8.4, pcsPerCase: 12, stock: 12, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p5', sku: 'YH-1005', name: '花炮火箭', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 140, costPiece: 0.7, pcsPerCase: 200, stock: 200, safetyStock: 0, supplierId: '', note: '' },
     { id: 'p6', sku: 'YH-1006', name: '黄金瀑布', category: '烟花', level: 'C级', spec: '', unit: '个', price: 0, cost: 110, costPiece: 2.75, pcsPerCase: 40, stock: 40, safetyStock: 0, supplierId: '', note: '' },
@@ -62,8 +62,8 @@
   /* [日期, productId, qty(库存数量), 单价, 备注] */
   var SEED_INBOUND = [
     [ '2026-10-01', 'p1', 2, 86, '', '件', 22 ],
-    [ '2026-10-01', 'p2', 5, 115, '' ],
-    [ '2026-10-01', 'p3', 7, 145, '' ],
+    [ '2026-10-01', 'p2', 5, 115, '', '件', 30 ],
+    [ '2026-10-01', 'p3', 7, 145, '', '件', 35 ],
     [ '2026-10-02', 'p4', 12, 8.4, '' ],
     [ '2026-10-02', 'p5', 200, 0.7, '' ],
     [ '2026-10-02', 'p6', 40, 2.75, '' ],
@@ -77,8 +77,8 @@
     [ '2026-10-02', 'p14', 24, 6, '' ],
     [ '2026-10-02', 'p1', 2, 80, '', '件', 22 ],
     [ '2026-10-02', 'p15', 2, 120, '' ],
-    [ '2026-10-02', 'p2', 2, 106, '' ],
-    [ '2026-10-02', 'p3', 2, 132, '' ],
+    [ '2026-10-02', 'p2', 2, 106, '', '件', 12 ],
+    [ '2026-10-02', 'p3', 2, 132, '', '件', 10 ],
     [ '2026-10-02', 'p16', 1, 50, '' ],
     [ '2026-12-04', 'p17', 40, 4.8, '' ],
     [ '2026-12-04', 'p7', 144, 1.39, '' ],
@@ -99,7 +99,7 @@
     [ '2026-12-04', 'p31', 540, 0.65, '24双响合并：540根共350元', '个', 540, 350 ],
     [ '2026-12-04', 'p32', 20, 41.25, '' ],
     [ '2026-12-04', 'p33', 8, 30, '' ],
-    [ '2026-12-04', 'p3', 1, 140, '60公分鞭炮 1件140元', '件', 1 ]
+    [ '2026-12-04', 'p3', 1, 140, '60公分鞭炮 1件140元', '件', 5 ]
   ];
 
 /* [日期, 类别, 金额, 备注] —— 来自《汇总进货清单》汇总表 */
